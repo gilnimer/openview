@@ -10,3 +10,5 @@ An open view is a file that draws other files, in the form that fits your questi
 4. **A view is honest.** Each fact leads back to its file. The view says what is missing, and it separates fact from judgement.
 5. **Views compose.** A view does not know what is around it, so any view can be a part of another.
 6. **A view is a file too.** A person can ask for it, an agent can write it, and its owner can change it.
+
+[The pieces](PIECES.md) says what an open view is made of.
