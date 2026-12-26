@@ -15,7 +15,6 @@ const LOADER = `{
       const r = document.documentElement.style;
       for (const k of ['text', 'quiet', 'back', 'raised', 'line', 'accent', 'good', 'warn', 'bad', 'font', 'font-fixed']) look[k] ? r.setProperty('--ov-' + k, look[k]) : r.removeProperty('--ov-' + k);
       r.colorScheme = look.scheme ?? '';
-      document.documentElement.dataset.look = look.text ? 'given' : 'own';   // for a view with colours of its own: did the software give its colours?
     },
     load(file) {
       if (done.has(file)) return done.get(file).exports;
@@ -35,9 +34,9 @@ const LOOK = `:root{color-scheme:light dark;--ov-text:light-dark(#1f2328,#e6edf3
 
 const safe = (js: string) => js.replace(/<\/(script)/gi, '<\\/$1').replace(/<!--/g, '<\\!--');
 
-export function frameText(o: { framework: string; view: string; look?: Look; nonce?: string; start: { file: string; values: Record<string, unknown> } }): string {
+export function frameText(o: { host: string; framework: string; view: string; look?: Look; nonce?: string; start: { file: string; values: Record<string, unknown> } }): string {
   const script = (js: string) => `<script${o.nonce ? ` nonce="${o.nonce}"` : ''}>${safe(js)}</script>`;
   const policy = POLICY.replace('SCRIPTS', o.nonce ? `'nonce-${o.nonce}'` : "'unsafe-inline'");
   return `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${policy}"><style>${LOOK}</style></head><body><div id="root"></div>`
-    + script(LOADER) + script(o.framework) + script(o.view) + script(`openview.look(${JSON.stringify(o.look ?? {})})`) + script(`openview.start(${JSON.stringify(o.start)})`) + '</body></html>';
+    + script(LOADER) + script(`document.documentElement.dataset.host = openview.host = ${JSON.stringify(o.host)}`) + script(o.framework) + script(o.view) + script(`openview.look(${JSON.stringify(o.look ?? {})})`) + script(`openview.start(${JSON.stringify(o.start)})`) + '</body></html>';
 }

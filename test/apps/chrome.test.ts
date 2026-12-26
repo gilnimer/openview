@@ -47,8 +47,29 @@ test('it asks for the folder, draws the board, opens a task, and goes back', asy
   await f.click('.board button');
   assert.match(await text(await drawing(() => p.frames(), 'to-do · omar ·')), /to-do · omar · 2027-01-12/);
   assert.match(p.url(), /task\.view\.tsx#/);
+  await until('the title of the task', async () => (await p.title()) === 'Move the two servers');
+  assert.match(p.url(), /task\.view\.tsx#file=\/.*\/data\/tasks\/move-servers\.task\.md$/);   // the real file, as text
+  await p.reload();
+  await drawing(() => p.frames(), 'to-do · omar ·');
   await p.goBack();
   await sameBoard(await drawing(() => p.frames(), 'done 2'));
+});
+test('a view that opens itself is in the address, and Back and Reload work', async () => {
+  const p = await open('views/pages.view.tsx'), shows = (what: string) => drawing(() => p.frames(), `Page ${what}.`);
+  let f = await shows('one');
+  await f.click('button'); assert.equal(await shows('two'), f);   // the same frame: nothing started again
+  await f.click('button'); await shows('three');
+  assert.match(p.url(), /pages\.view\.tsx#page=three$/);
+  await p.goBack(); assert.equal(await shows('two'), f);
+  await p.reload(); await shows('two');
+  await p.goBack(); await shows('one');
+  // an address that cannot be read is named, and there is a way out of it
+  await p.goto(p.url().split('#')[0] + '#' + encodeURIComponent('{"page":"two"}')); await p.reload();
+  const v = await outer(p);
+  await until('what is wrong', () => v.$eval('#ask', e => /cannot be read/.test(e.textContent!)));
+  await v.$eval('#ask button', b => (b as HTMLElement).click());
+  await shows('one');
+  assert.match(p.url(), /pages\.view\.tsx$/);
 });
 test('a changed file is drawn again, and so is a changed view', async () => {
   const p = await open('views/board.view.tsx');
@@ -58,9 +79,9 @@ test('a changed file is drawn again, and so is a changed view', async () => {
   put('views/board.view.tsx', t => t.replace('<h1>Office move</h1>', '<h1>Changed</h1>'));
   await drawing(() => p.frames(), 'Changed');
 });
-test('a picture shows and a film plays', async () => {
+test('a picture shows, a film plays, and the view knows its host', async () => {
   const p = await open('views/media.view.tsx');
-  await media(() => p.frames());
+  await media(() => p.frames(), 'chrome');
 });
 test('nothing outside the folder is read, and the web is never asked', async () => {
   const p = await open('views/out.view.tsx');

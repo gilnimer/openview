@@ -34,6 +34,7 @@ for (const to of [page, vscode, chrome]) for (const f of ['worker.js', 'duckdb.w
 fs.copyFileSync(path.join(dreamteamer, 'openview-dreamteamer.mjs'), path.join(vscode, 'openview-dreamteamer.mjs'));
 fs.copyFileSync(at('apps/page/src/index.html'), path.join(page, 'index.html'));
 for (const f of ['manifest.json', 'view.html', 'inside.html', 'options.html']) fs.copyFileSync(at('apps/chrome/src', f), path.join(chrome, f));
+fs.copyFileSync(at('apps/vscode/src/openview.svg'), path.join(vscode, 'openview.svg'));
 for (const to of [vscode, chrome]) fs.copyFileSync(at('LICENSE'), path.join(to, 'LICENSE'));
 
 // the example with records is a dreamteamer project: dreamteamer makes its .dreamteamer folder, which git does not keep

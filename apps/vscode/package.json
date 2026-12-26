@@ -13,15 +13,39 @@
   "capabilities": { "untrustedWorkspaces": { "supported": false, "description": "A view is code of the folder." } },
   "contributes": {
     "customEditors": [{ "viewType": "openview.view", "displayName": "Open View", "priority": "option", "selector": [{ "filenamePattern": "*.view.tsx" }] }],
+    "viewsContainers": { "activitybar": [{ "id": "openview", "title": "Open View", "icon": "dist/openview.svg" }] },
+    "views": { "openview": [{ "id": "openview.views", "name": "Views", "icon": "dist/openview.svg" }] },
+    "viewsWelcome": [{ "view": "openview.views", "contents": "No views in the open folder. A view is a file with a name that ends with .view.tsx." }],
     "commands": [
-      { "command": "openview.code", "title": "Open View: Show the code beside", "icon": "$(go-to-file)" },
-      { "command": "openview.show", "title": "Open View: Show the view beside", "icon": "$(open-preview)" },
-      { "command": "openview.forget", "title": "Open View: Forget which views may change files" }
+      { "command": "openview.code", "title": "Show the code beside", "category": "Open View", "icon": "$(go-to-file)" },
+      { "command": "openview.show", "title": "Show the view beside", "category": "Open View", "icon": "$(open-preview)" },
+      { "command": "openview.switch", "title": "Switch between the view and its code", "category": "Open View" },
+      { "command": "openview.back", "title": "Back", "category": "Open View", "icon": "$(arrow-left)" },
+      { "command": "openview.forget", "title": "Forget which views may change files", "category": "Open View" },
+      { "command": "openview.line.open", "title": "Open" },
+      { "command": "openview.line.side", "title": "Open to the side" },
+      { "command": "openview.line.code", "title": "Open the code", "icon": "$(go-to-file)" }
     ],
-    "menus": { "editor/title": [
-      { "command": "openview.code", "when": "activeCustomEditorId == openview.view", "group": "navigation" },
-      { "command": "openview.show", "when": "resourceFilename =~ /\\.view\\.tsx$/ && !activeCustomEditorId", "group": "navigation" }
-    ] }
+    "keybindings": [{ "command": "openview.switch", "key": "ctrl+shift+v", "mac": "cmd+shift+v", "when": "activeCustomEditorId == openview.view || (!activeCustomEditorId && resourceFilename =~ /\\.view\\.tsx$/)" }],
+    "menus": {
+      "editor/title": [
+        { "command": "openview.back", "when": "activeWebviewPanelId == openview.view.given && openview.canGoBack", "group": "navigation@-1" },
+        { "command": "openview.code", "when": "activeCustomEditorId == openview.view", "group": "navigation" },
+        { "command": "openview.show", "when": "resourceFilename =~ /\\.view\\.tsx$/ && !activeCustomEditorId", "group": "navigation" }
+      ],
+      "view/item/context": [
+        { "command": "openview.line.code", "when": "view == openview.views && viewItem == view", "group": "inline" },
+        { "command": "openview.line.open", "when": "view == openview.views && viewItem == view", "group": "navigation@1" },
+        { "command": "openview.line.side", "when": "view == openview.views && viewItem == view", "group": "navigation@2" },
+        { "command": "openview.line.code", "when": "view == openview.views && viewItem =~ /^(view|given)$/", "group": "navigation@3" }
+      ],
+      "commandPalette": [
+        { "command": "openview.back", "when": "openview.canGoBack" },
+        { "command": "openview.line.open", "when": "false" },
+        { "command": "openview.line.side", "when": "false" },
+        { "command": "openview.line.code", "when": "false" }
+      ]
+    }
   },
   "scripts": { "package": "rm -f dist/openview.vsix && vsce package --no-dependencies -o dist/openview.vsix" },
   "devDependencies": { "@types/vscode": "^1.95.0", "@vscode/vsce": "^3.0.0" }

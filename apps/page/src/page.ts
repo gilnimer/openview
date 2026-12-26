@@ -1,5 +1,6 @@
 // A plain web page with the engine inside. This is all that a software must do to show open views.
-import { startEngine, type Files } from '@openview/engine';
+import { startEngine, type Files, type Opened } from '@openview/engine';
+import { fromAddress, toAddress } from '@openview/engine/address';
 import { react } from '@openview/react/framework';
 import { files as listed } from '@openview/files/reader';
 import { markdown } from '@openview/markdown/reader';
@@ -14,20 +15,21 @@ const files: Files = {
 const bytes = async (url: string) => new Uint8Array(await (await fetch(url)).arrayBuffer());
 const [worker, wasm, json] = await Promise.all([fetch('/worker.js').then(r => r.text()), bytes('/duckdb.wasm'), bytes('/json.wasm')]);
 
-const engine = await startEngine({ frameworks: [react], readers: [markdown, listed], assets: { worker, wasm, json } });
+const engine = await startEngine({ host: 'page', frameworks: [react], readers: [markdown, listed], assets: { worker, wasm, json } });
 const element = document.getElementById('view')!;
-let shown: { close(): void } | null = null;
+let shown: (Opened & { file: string }) | null = null;
 
 // the address of the page says which view is open, and with what
 function show() {
   const q = new URLSearchParams(location.search), file = q.get('view');
-  shown?.close();
+  if (shown && shown.file === file) { shown.give(fromAddress(location.hash)); return; }
+  shown?.close(); shown = null;
   if (!file) { element.textContent = 'Name a view in the address: ?view=/views/board.view.tsx'; return; }
-  shown = engine.open({
-    file, values: JSON.parse(q.get('values') ?? '{}'), files, element,
-    onOpen: v => { history.pushState(null, '', '?' + new URLSearchParams({ view: v.file, values: JSON.stringify(v.values) })); show(); },
+  shown = Object.assign(engine.open({
+    file, values: fromAddress(location.hash), files, element,
+    onOpen: v => { history.pushState(null, '', '?' + new URLSearchParams({ view: v.file }) + '#' + toAddress(v.values)); show(); },
     onState: s => { document.body.dataset.state = s.is; if (s.is === 'drawn') document.title = s.title; },
-  });
+  }), { file });
 }
 addEventListener('popstate', show);
 show();

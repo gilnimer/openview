@@ -3,7 +3,7 @@ import { startEngine, type Engine, type Files, type Framework, type Opened, type
 import type { Assets, FromPage, Port, ToPage } from './messages.ts';
 
 export type InsideOptions = {
-  port: Port; element: HTMLElement; frameworks: Framework[]; readers: Reader[];
+  port: Port; /** the name of the software, for host() */ host: string; element: HTMLElement; frameworks: Framework[]; readers: Reader[];
   /** the writers. Their work is done outside this page: `run` gives a message to the one of that name */
   writers?(run: (writer: string, message: unknown) => Promise<unknown>): Writer[];
   /** the database, when the page can get it by itself; else it comes with the first message */
@@ -12,7 +12,7 @@ export type InsideOptions = {
   nonce?: string;
 };
 
-export function runPane({ port, element, frameworks, readers, writers, assets, nonce }: InsideOptions) {
+export function runPane({ port, host, element, frameworks, readers, writers, assets, nonce }: InsideOptions) {
   const send = (m: FromPage) => port.send(m);
   const waiting = new Map<number, { ok(v: any): void; no(e: Error): void }>(), watching = new Set<(paths: string[]) => void>();
   let count = 0, engine: Promise<Engine> | null = null, opened: Opened | null = null;
@@ -28,8 +28,9 @@ export function runPane({ port, element, frameworks, readers, writers, assets, n
     if (m.is === 'answer') { const w = waiting.get(m.id); waiting.delete(m.id); m.failed ? w?.no(new Error(m.failed)) : w?.ok(m.value ?? null); }
     else if (m.is === 'changed') watching.forEach(f => f(m.paths));
     else if (m.is === 'look') opened?.look(m.look);
+    else if (m.is === 'given') engine?.then(() => opened?.give(m.values), () => {});
     else if (m.is === 'open') {
-      engine ??= (async () => startEngine({ frameworks, readers, writers: writers?.(run), nonce, assets: m.assets ?? await assets!() }))();
+      engine ??= (async () => startEngine({ host, frameworks, readers, writers: writers?.(run), nonce, assets: m.assets ?? await assets!() }))();
       engine.then(e => {
         opened?.close();
         opened = e.open({ file: m.file, values: m.values, look: m.look, allowed: m.allowed, files, element, onAllow: what => send({ pane: 1, is: 'allow', what }), onOpen: v => send({ pane: 1, is: 'view', ...v }), onState: state => send({ pane: 1, is: 'state', state }) });

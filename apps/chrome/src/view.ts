@@ -1,10 +1,12 @@
 // The page of the extension: it reads the files, and gives them to the closed page that has the engine.
+import { fromAddress } from '@openview/engine/address';
 import { servePane } from '@openview/pane/outside';
 import { HOST, type Answer, type Message } from '@openview/dreamteamer/messages';
 import { allow, allowWrite, folderFor, writes } from './allowed.ts';
 import { filesOf } from './files.ts';
 
-const q = new URLSearchParams(location.search), file = q.get('file')!, values = JSON.parse(q.get('values')!);
+const q = new URLSearchParams(location.search), file = q.get('file')!, given = q.get('given') ?? '';
+let pane: ReturnType<typeof servePane> | null = null;
 const $ = (id: string) => document.getElementById(id)!, tell = (m: Record<string, unknown>) => parent.postMessage(m, '*');
 const bytes = async (name: string) => new Uint8Array(await (await fetch(name)).arrayBuffer());
 
@@ -32,10 +34,11 @@ async function writeRecord(m: Message, root: string) {
   if ('says' in a) throw new Error(a.says);
 }
 async function show(root: string) {
+  const values = fromAddress(given);
   const files = filesOf(root), may = await writes();
   const inside = document.createElement('iframe');
   const [worker, wasm, json] = await Promise.all([fetch('worker.js').then(r => r.text()), bytes('duckdb.wasm'), bytes('json.wasm')]);
-  servePane({
+  pane = servePane({
     port: { send: m => inside.contentWindow!.postMessage(m, '*'), hear: f => addEventListener('message', e => { if (e.source === inside.contentWindow) f(e.data); }) },
     file, values, files, assets: { worker, wasm, json },
     allowed: () => may, onAllow: what => { may.push(what); allowWrite(what); },
@@ -48,5 +51,15 @@ async function show(root: string) {
 }
 $('code').onclick = () => tell({ openview: 'code' });
 $('folder').onclick = () => ask();
+/** The address changed: the same view, with other values. */
+addEventListener('message', e => {
+  if (e.source !== parent || e.data?.openview !== 'given') return;
+  try { const v = fromAddress(String(e.data.given)); if (pane) return pane.give(v); } catch { /* the page says what is wrong when it opens */ }
+  location.replace('?' + new URLSearchParams({ file, given: String(e.data.given) }));
+});
 const root = await folderFor(file);
-if (root) show(root); else ask();
+if (root) show(root).catch(e => {
+  const p = document.createElement('p'), b = document.createElement('button');
+  p.textContent = e.message; b.textContent = 'Open the view without the part after #'; b.onclick = () => tell({ openview: 'go', file, values: {} });
+  $('ask').replaceChildren(p, b); $('view').hidden = true; $('ask').hidden = false;
+}); else ask();

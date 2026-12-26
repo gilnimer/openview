@@ -30,10 +30,34 @@ npm run package                                                # builds both ext
 code --install-extension apps/vscode/dist/openview.vsix
 ```
 
-- **VS Code:** open this folder and click [`examples/records/views/board.view.tsx`](examples/records/views/board.view.tsx). For your own folders, right-click a `.view.tsx` file, then *Open With… → Open View*.
+- **VS Code:** open this folder and click [`examples/records/views/board.view.tsx`](examples/records/views/board.view.tsx). For your own folders, right-click a `.view.tsx` file, then *Open With… → Open View*. The *Open View* icon at the side lists every view in the open folder, and below each one the views it is made of. ⌘⇧V (Ctrl+Shift+V) switches between a view and its code.
 - **Chrome:** go to `chrome://extensions`, turn on *Developer mode*, and load `apps/chrome/dist` with *Load unpacked*. In the details of the extension, turn on *Allow access to file URLs*. Then drag the same file into Chrome. It asks which folder the view may read.
 
 `npm run test:apps` does this in both programs. It needs VS Code, and Chromium from Playwright.
+
+## Go from view to view
+
+`open(Task, { file: task.file })` opens another view and gives it what it needs. In a browser this is in the address, so Back, Forward, Reload and a copied address work:
+
+```
+file:///…/views/task.view.tsx#file=/…/data/tasks/order-desks.task.md
+```
+
+A view can also open itself with other values. A view with pages does this: `open(Main, { page: 'backlog' })` gives `main.view.tsx#page=backlog`.
+
+## Name the tab
+
+The tab of a view shows its `title`. A view can give a better one while it shows something: `useTitle(task.title)`. Only the view that was opened names its tab, not the views inside it.
+
+## Leave out what the software already shows
+
+`host()` gives the name of the software that shows the view: `vscode`, `chrome` or `page`. VS Code has a list of all views, so a view can leave out its own menu there:
+
+```tsx
+{host() !== 'vscode' && <Menu />}
+```
+
+CSS can do the same with `[data-host=vscode]`. Use it for menus, not for facts: a view says the same everywhere.
 
 ## Change records
 

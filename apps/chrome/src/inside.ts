@@ -7,5 +7,5 @@ import { dreamteamer } from '@openview/dreamteamer/writer';
 
 runPane({
   port: { send: m => parent.postMessage(m, '*'), hear: f => addEventListener('message', e => { if (e.source === parent) f(e.data); }) },
-  element: document.getElementById('view')!, frameworks: [react], readers: [markdown, files], writers: run => [dreamteamer(m => run('@openview/dreamteamer', m))],
+  host: 'chrome', element: document.getElementById('view')!, frameworks: [react], readers: [markdown, files], writers: run => [dreamteamer(m => run('@openview/dreamteamer', m))],
 });

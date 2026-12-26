@@ -9,6 +9,19 @@ import type { Files, Framework, Reader, Writer } from './types.ts';
 export type Compiled = { framework: Framework; script: string; /** each view in it, the opened one first */ views: Map<string, Declaration>; /** every file it is made of */ files: Set<string> };
 export const isView = (file: string) => /\.view\.[jt]sx?$/.test(file);
 const ENDINGS = ['', '.tsx', '.ts', '.jsx', '.js'];
+/** One file as script, and what it imports, in the order written. */
+export function translate(file: string, text: string, jsx?: string): { code: string; asked: string[] } {
+  try {
+    const code = transform(text, { transforms: ['typescript', 'jsx', 'imports'], jsxRuntime: 'automatic', jsxImportSource: jsx, production: true, filePath: file }).code;
+    return { code, asked: requires(parse(code, { ecmaVersion: 'latest' })) };
+  } catch (e: any) { throw new Error(e.message.includes(file) ? e.message : `${file}: ${e.message}`); }
+}
+/** The file that an import means, or null. */
+export async function findImport(from: string, written: string, read: (file: string) => Promise<string | null>): Promise<{ file: string; text: string } | null> {
+  const base = resolve(folderOf(from), written);
+  for (const end of ENDINGS) { const text = await read(base + end); if (text != null) return { file: base + end, text }; }
+  return null;
+}
 
 export async function compile(entry: string, files: Files, readers: Reader[], writers: Writer[], frameworks: Framework[]): Promise<Compiled> {
   if (!isView(entry)) throw new Error(`${entry} is not a view: the name of a view file ends with .view.tsx`);
@@ -22,12 +35,8 @@ export async function compile(entry: string, files: Files, readers: Reader[], wr
   for (const w of writers) stub(w.name, 'writer', Object.keys(w.write));
 
   const find = async (from: string, written: string): Promise<string> => {
-    const base = resolve(folderOf(from), written);
-    for (const end of ENDINGS) {
-      if (texts.has(base + end)) return base + end;
-      const text = await files.read(base + end);
-      if (text != null) { texts.set(base + end, text); return base + end; }
-    }
+    const got = await findImport(from, written, async f => texts.get(f) ?? files.read(f));
+    if (got) { texts.set(got.file, got.text); return got.file; }
     throw new Error(`${from}: there is no file ${written}`);
   };
   const add = async (file: string): Promise<void> => {
@@ -37,11 +46,7 @@ export async function compile(entry: string, files: Files, readers: Reader[], wr
     if (file.endsWith('.json')) { modules[file] = { code: `module.exports = ${JSON.stringify(JSON.parse(text))};`, imports: {} }; return; }
     const jsx = /from\s+['"]([^'"]+)['"]/g;
     if (!framework) for (const m of text.matchAll(jsx)) framework ??= frameworks.find(f => f.name === m[1]);
-    let code: string, asked: string[];
-    try {
-      code = transform(text, { transforms: ['typescript', 'jsx', 'imports'], jsxRuntime: 'automatic', jsxImportSource: framework?.jsx, production: true, filePath: file }).code;
-      asked = requires(parse(code, { ecmaVersion: 'latest' }));
-    } catch (e: any) { throw new Error(e.message.includes(file) ? e.message : `${file}: ${e.message}`); }
+    const { code, asked } = translate(file, text, framework?.jsx);
     if (isView(file)) {
       if (!framework) throw new Error(`${file} imports none of: ${frameworks.map(f => f.name).join(', ')}`);
       const view = readDeclaration(file, text, readers, writers, framework);

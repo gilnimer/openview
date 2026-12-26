@@ -25,5 +25,5 @@ export function servePane({ port, file, values = {}, files, look, assets, writer
     else if (m.is === 'view') onOpen({ file: m.file, values: m.values });
     else if (m.is === 'state') onState?.(m.state);
   });
-  return { look(l: Look) { look = l; send({ pane: 1, is: 'look', look: l }); }, close() { stop?.(); } };
+  return { give(v: Record<string, unknown>) { values = v; send({ pane: 1, is: 'given', values }); }, look(l: Look) { look = l; send({ pane: 1, is: 'look', look: l }); }, close() { stop?.(); } };
 }

@@ -25,7 +25,7 @@ runPane({
     // the frame of the view can also send messages to this page, but it has no origin; those of VS Code have the origin of this page
     hear: f => { hear = f; addEventListener('message', e => { if (e.origin === location.origin) f(e.data?.is === 'open' ? { ...e.data, look: look() } : e.data); }); },
   },
-  element: document.getElementById('view')!, frameworks: [react], readers: [markdown, files], writers: run => [dreamteamer(m => run('@openview/dreamteamer', m))], nonce,
+  host: 'vscode', element: document.getElementById('view')!, frameworks: [react], readers: [markdown, files], writers: run => [dreamteamer(m => run('@openview/dreamteamer', m))], nonce,
   assets: async () => { const [w, d, j] = await Promise.all([fetch(worker).then(r => r.text()), bytes(wasm), bytes(json)]); return { worker: w, wasm: d, json: j }; },
 });
 new MutationObserver(() => hear({ pane: 1, is: 'look', look: look() })).observe(document.body, { attributes: true, attributeFilter: ['class'] });

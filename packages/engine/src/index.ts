@@ -8,6 +8,8 @@ import type { Change, Files, Framework, Gap, Look, Reader, ReaderCall, Rows, Wri
 export type * from './types.ts';
 
 export type EngineOptions = {
+  /** the name of the software that shows the views, such as vscode. A view can ask for it, with host() */
+  host: string;
   /** what views may be written with */
   frameworks: Framework[];
   /** what views may read files with */
@@ -35,10 +37,15 @@ export type OpenOptions = {
   onAllow?(what: string): void;
 };
 export type State = { is: 'opening' } | { is: 'drawn'; title: string; gaps: Gap[] } | { is: 'failed'; says: string };
-export type Opened = { look(l: Look): void; close(): void };
+export type Opened = {
+  look(l: Look): void;
+  /** the same view, with other values. It begins again from its start, but the engine and its rows stay */
+  give(values: Record<string, unknown>): void;
+  close(): void };
 export type Engine = { open(o: OpenOptions): Opened; close(): Promise<void> };
 
 export async function startEngine(o: EngineOptions): Promise<Engine> {
+  if (!o.host) throw new Error('startEngine needs host: the name of the software that shows the views');
   const database = await startDatabase(o.assets);
   return { open: view => open(view, o, database), close: () => database.close() };
 }
@@ -50,10 +57,11 @@ const CSS = `.ov{display:flex;flex-direction:column;min-height:0}.ov>iframe{flex
 
 function open(o: OpenOptions, engine: EngineOptions, database: Database): Opened {
   if (!document.getElementById('ov-css')) { const s = document.createElement('style'); s.id = 'ov-css'; s.textContent = CSS; document.head.append(s); }
-  const { element, files, file } = o, values = o.values ?? {};
+  const { element, files, file } = o;
+  let values = o.values ?? {};
   let look = o.look;
   element.classList.add('ov');
-  let frame: HTMLIFrameElement | null = null, made: Compiled | null = null, turn = 0, title = '';
+  let frame: HTMLIFrameElement | null = null, made: Compiled | null = null, turn = 0, title = '', drawn = false;
   let tables = new Map<string, Promise<Rows>>();
   let gaps = new Map<string, Gap>();
   const allowed = new Set(o.allowed), refused = new Set<string>();
@@ -73,19 +81,20 @@ function open(o: OpenOptions, engine: EngineOptions, database: Database): Opened
     d.append(s, ul); notes.append(d);
   };
 
+  const missing = (c: Compiled) => Object.entries(c.views.get(file)!.needs).filter(([k]) => values[k] == null);
   async function draw() {
     const mine = ++turn;
     o.onState?.({ is: 'opening' });
     try {
       const c = await compile(file, files, engine.readers, engine.writers ?? [], engine.frameworks);
       if (mine !== turn) return;
-      const own = c.views.get(file)!, missing = Object.entries(own.needs).filter(([k]) => values[k] == null);
-      if (missing.length) throw new Error(`This view needs ${missing.map(([k, what]) => `${k}: ${what}`).join(', and ')}. Open it from a view that gives it.`);
-      made = c; title = own.title; tables = new Map(); gaps = new Map(); ready = new Map(); asked = new Map();
+      const own = c.views.get(file)!, not = missing(c);
+      if (not.length) throw new Error(`This view needs ${not.map(([k, what]) => `${k}: ${what}`).join(', and ')}. Open it from a view that gives it.`);
+      made = c; title = own.title; drawn = false; tables = new Map(); gaps = new Map(); ready = new Map(); asked = new Map();
       frame = document.createElement('iframe');
       frame.setAttribute('sandbox', 'allow-scripts');
       frame.title = title;
-      frame.srcdoc = frameText({ framework: c.framework.script, view: c.script, look, nonce: engine.nonce, start: { file, values } });
+      frame.srcdoc = frameText({ host: engine.host, framework: c.framework.script, view: c.script, look, nonce: engine.nonce, start: { file, values } });
       notes.replaceChildren();
       element.replaceChildren(frame, notes);
     } catch (e: any) { if (mine === turn) { made = null; fail(e.message); } }
@@ -178,7 +187,14 @@ function open(o: OpenOptions, engine: EngineOptions, database: Database): Opened
       else if (!o.onOpen) say('This software cannot open another view from here.');
       else o.onOpen({ file: m.view, values: m.values ?? {} });
     }
-    else if (m.is === 'drawn') o.onState?.({ is: 'drawn', title, gaps: [...gaps.values()] });
+    else if (m.is === 'drawn') { drawn = true; o.onState?.({ is: 'drawn', title, gaps: [...gaps.values()] }); }
+    // only the view that was opened names the place: a view inside it does not
+    else if (m.is === 'title') {
+      if (m.view !== file || !made) return;
+      title = String(m.title ?? '').replace(/\s+/g, ' ').trim().slice(0, 200) || made.views.get(file)!.title;
+      if (frame) frame.title = title;
+      if (drawn) o.onState?.({ is: 'drawn', title, gaps: [...gaps.values()] });
+    }
     else if (m.is === 'failed') { say(`${title} stopped: ${m.says}`, true); o.onState?.({ is: 'failed', says: String(m.says) }); }
   }
   addEventListener('message', hear);
@@ -189,5 +205,12 @@ function open(o: OpenOptions, engine: EngineOptions, database: Database): Opened
     database.forget().then(() => send({ is: 'changed' }));
   });
   draw();
-  return { look(l) { look = l; send({ is: 'look', look: l }); }, close() { turn++; frame = null; removeEventListener('message', hear); stop?.(); element.replaceChildren(); element.classList.remove('ov'); } };
+  const give = (v: Record<string, unknown>) => {
+    values = v;
+    if (!made || !drawn || missing(made).length) { draw(); return; }
+    title = made.views.get(file)!.title;
+    for (const e of notes.querySelectorAll('.ov-says:not(.ov-ask)')) if (e.tagName === 'P') e.remove();   // it was said about the values before
+    send({ is: 'given', values });
+  };
+  return { give, look(l) { look = l; send({ is: 'look', look: l }); }, close() { turn++; frame = null; removeEventListener('message', hear); stop?.(); element.replaceChildren(); element.classList.remove('ov'); } };
 }

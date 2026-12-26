@@ -111,5 +111,16 @@ export function useWriter(name: string): Writer {
 /** Asks the software to open a view that this file imports, with what that view needs. */
 export function open<P extends object>(view: View<P>, given: P) { send({ is: 'open', view: view.openview.file, values: given }); }
 
+/** A better title for the tab or the window while this shows, such as the name of the thing that is open. null gives the
+ *  title of the declaration. Only the view that was opened names its tab: from a view inside it, this does nothing. */
+export function useTitle(title: string | null | undefined) {
+  const view = React.useContext(Here);
+  React.useEffect(() => { send({ is: 'title', view, title: title ?? null }); }, [view, title]);
+}
+
+/** The software that shows this view: vscode, chrome or page. CSS has it too: [data-host=vscode]. Use it to leave out what
+ *  that software already shows, such as a menu. Facts stay the same everywhere. */
+export function host(): string { return (globalThis as any).openview.host; }
+
 /** Today, as 2026-03-05, where the reader is. */
 export function today(): string { const d = new Date(); return new Date(+d - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 10); }

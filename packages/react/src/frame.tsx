@@ -17,8 +17,11 @@ class Guard extends React.Component<{ children: React.ReactNode }, { failed: boo
 }
 openview.start = ({ file, values }: { file: string; values: Record<string, unknown> }) => {
   try {
-    const View = openview.load(file).default;
-    createRoot(document.getElementById('root')!).render(<Guard><View {...values} /></Guard>);
-    settled();
+    const View = openview.load(file).default, root = createRoot(document.getElementById('root')!);
+    // with other values the view begins again, so nothing of the first thing stays on the second
+    let time = 0;
+    const draw = (given: Record<string, unknown>) => { root.render(<Guard key={time++}><View {...given} /></Guard>); settled(); };
+    addEventListener('message', e => { if (e.source === parent && e.data?.openview === 1 && e.data.is === 'given') { draw(e.data.values); scrollTo(0, 0); } });
+    draw(values);
   } catch (e: any) { send({ is: 'failed', says: String(e?.message ?? e) }); }
 };

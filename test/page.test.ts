@@ -38,7 +38,7 @@ test('the board draws, a filter asks again, and a click opens a task', async () 
   await f.select('select', '/data/people/omar.person.md');
   await f.waitForFunction(() => document.querySelectorAll('.board button').length === 2);
   await f.click('.board button');
-  await p.waitForFunction(() => document.title === 'Task');
+  await p.waitForFunction(() => document.title === 'Move the two servers');
   assert.match(await (await frame(p)).$eval('main', e => e.textContent!), /Move the two servers.*to-do · omar · 2027-01-12/);
   await p.goBack();
   await p.waitForFunction(() => document.title === 'Office move');
@@ -75,6 +75,31 @@ test('a view shows a picture that its reader lists, and no other file', async ()
     return <main><p>{p?.name}</p>{a.url && <img src={a.url} />}<pre>{b.error}</pre></main>; });`);
   const f = await frame(await open('/views/pictures.view.tsx'));
   await f.waitForFunction(() => document.querySelector('img')?.naturalWidth === 1 && document.querySelector('p')!.textContent === 'dot.png' && /no reader of this view lists the file/.test(document.querySelector('pre')!.textContent!), { timeout: 5000 });
+});
+test('a view can ask which software shows it', async () => {
+  put('views/host.view.tsx', HEAD.replace('useQuery }', 'host, useQuery }') + `export default defineView({ title: 'Host' }, function Host() { return <><style>{'i{display:none}[data-host=page] i{display:block}'}</style><i>{host()}</i></>; });`);
+  const f = await frame(await open('/views/host.view.tsx'));
+  await f.waitForFunction(() => { const i = document.querySelector('i'); return i?.textContent === 'page' && getComputedStyle(i).display === 'block'; }, { timeout: 5000 });
+});
+test('the view that was opened names its tab, and a view inside it does not', async () => {
+  const H = HEAD.replace('useQuery }', 'useQuery, useTitle }');
+  put('views/inner.view.tsx', H + `export default defineView({ title: 'Inner' }, function Inner() { useTitle('Inside'); return <p>inner</p>; });`);
+  put('views/names.view.tsx', H + `import Inner from './inner.view';\nexport default defineView({ title: 'Names' }, function Names() { const [t, set] = useState<string | null>(null); useTitle(t); return <main><Inner /><button onClick={() => set(t ? null : 'Order  12')}>go</button></main>; });`);
+  const p = await open('/views/names.view.tsx'), f = await frame(p), title = (what: string) => p.waitForFunction(w => document.title === w, { timeout: 5000 }, what);
+  await f.waitForSelector('button'); await title('Names');
+  await f.click('button'); await title('Order 12');
+  await f.click('button'); await title('Names');
+});
+test('a view can open itself with other values: the address says them, and Back and Reload work', async () => {
+  put('views/pages.view.tsx', HEAD.replace('useQuery }', 'open, useQuery }') + `import Self from './pages.view';\nlet starts = 0;\nexport default defineView({ title: 'Pages' }, function Pages({ page = 'one' }: { page?: string }) { const [n] = useState(() => ++starts); return <main><p>{page} {n}</p><button onClick={() => open(Self, { page: 'two/2 b' })}>go</button></main>; });`);
+  const p = await open('/views/pages.view.tsx'), f = await frame(p), shows = (what: string) => f.waitForFunction(w => document.querySelector('p')?.textContent === w, { timeout: 5000 }, what);
+  await shows('one 1');
+  await f.click('button'); await shows('two/2 b 2');   // the same frame, and the view began again
+  assert.match(p.url(), /#page=two\/2\+b$/);
+  await p.goBack(); await shows('one 3');
+  await p.goForward(); await shows('two/2 b 4');
+  await p.reload();
+  await (await frame(p)).waitForFunction(() => document.querySelector('p')?.textContent === 'two/2 b 1', { timeout: 5000 });
 });
 test('a view that stops is named, and the page stays', async () => {
   put('views/broken.view.tsx', HEAD + `export default defineView({ title: 'Broken' }, function Broken() { throw new Error('no good'); });`);

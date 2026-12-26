@@ -12,7 +12,7 @@ const VSCODE = process.env.VSCODE ?? '/Applications/Visual Studio Code.app/Conte
 const { r, tasks, folder, put, remove } = example();
 let program: ChildProcess, browser: Browser, window: Page;
 const frames = () => window.frames();
-const tab = (name: string) => until(`the tab ${name}`, () => window.evaluate(n => { const t = [...document.querySelectorAll<HTMLElement>('.tab')].find(e => e.textContent?.includes(n)); t?.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 })); return !!t; }, name));
+const tab = (name: string) => until(`the tab ${name}`, () => window.evaluate(n => { const t = [...document.querySelectorAll<HTMLElement>('.tab')].find(e => e.dataset.resourceName === n); t?.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 })); return !!t; }, name));
 before(async () => {
   const user = path.join(folder, 'u'), port = await new Promise<number>(ok => { const s = net.createServer().listen(0, '127.0.0.1', () => { const { port } = s.address() as net.AddressInfo; s.close(() => ok(port)); }); });
   fs.mkdirSync(path.join(user, 'User'), { recursive: true });
@@ -38,7 +38,8 @@ test('a filter asks again, and a click opens a task in a tab of its own', async 
   await until('the filter', async () => (await f.$$('.board button')).length === 2);
   await f.evaluate(() => (document.querySelector('.board button') as HTMLElement).click());
   assert.match(await text(await drawing(frames, 'to-do · omar ·')), /to-do · omar · 2027-01-12/);
-  await until('two tabs', () => window.evaluate(() => { const t = [...document.querySelectorAll('.tab')].map(e => e.textContent); return t.some(x => x?.includes('board.view.tsx')) && t.some(x => x?.includes('Task')); }));
+  // each tab has the title of what it shows
+  await until('two tabs', () => window.evaluate(() => { const t = [...document.querySelectorAll('.tab')].map(e => e.textContent?.trim()); return t.includes('Office move') && t.includes('Move the two servers'); }));
 });
 test('a changed file is drawn again', async () => {
   const f = await drawing(frames, 'Office move Everyone');
@@ -46,9 +47,65 @@ test('a changed file is drawn again', async () => {
   put('data/tasks/plant-tree.task.md', t => t.replace('to-do', 'done'));
   await drawing(frames, 'done 3');
 });
-test('a picture shows and a film plays', async () => {
+test('a picture shows, a film plays, and the view knows its host', async () => {
   await tab('media.view.tsx');
-  await media(frames);
+  await media(frames, 'vscode');
+});
+const ROWS = '[id="workbench.view.extension.openview"] .monaco-list-row';
+const lines = () => window.evaluate(s => [...document.querySelectorAll(s)].map(e => `${e.getAttribute('aria-level')} ${e.querySelector('.label-name')?.textContent} ${e.querySelector('.label-description')?.textContent ?? ''}`.trim()), ROWS);
+const shows = async (what: string[]) => until('the lines', async () => JSON.stringify(await lines()) === JSON.stringify(what), 6000).catch(async () => assert.deepEqual(await lines(), what));
+const press = (title: string, what: string) => window.evaluate((s, t, w) => { const row = [...document.querySelectorAll(s)].find(e => e.querySelector('.label-name')?.textContent === t)!; (row.querySelector(w) as HTMLElement).click(); }, ROWS, title, what);
+const inFront = () => window.evaluate(() => `${document.querySelector('.editor-group-container.active .tab.active')?.textContent?.trim()}${document.querySelector('.editor-group-container.active .monaco-editor') ? ' as code' : ''}`);
+const front = (what: RegExp) => until(`${what} in front`, async () => what.test(await inFront()), 6000).catch(async () => assert.match(await inFront(), what));
+test('the panel lists the views, and below each one the views it is made of', async () => {
+  const usual = ['1 Media', '1 Office move', '1 Out', '1 Pages', '1 Tasks of the move', '1 Opened by other views'];
+  await window.click('.activitybar [aria-label="Open View"]');
+  await shows(usual);
+  // a view that is made of others, in the order it imports them, one of them through a part; and one that is no view
+  const { mkdirSync, writeFileSync, rmSync } = fs, more = path.join(tasks, 'more');
+  mkdirSync(more);
+  writeFileSync(path.join(more, 'part.tsx'), `import Out from '../views/out.view';\nexport default () => <Out />;`);
+  writeFileSync(path.join(more, 'main.view.tsx'), `import { defineView } from '@openview/react';\nimport Tasks from '../views/tasks.view';\nimport Task from '../views/task.view';\nimport Part from './part';\nexport default defineView({ title: 'Everything' }, () => <><Tasks /><Part /><Task task="" /></>);`);
+  writeFileSync(path.join(more, 'old.view.tsx'), 'export default 1;');
+  await shows(['1 Everything more', '2 Tasks of the move', '2 Out', '1 Media views', '1 Office move views', '1 old.view.tsx cannot open', '1 Pages views', '1 Opened by other views']);
+  if (process.env.SHOTS) await window.screenshot({ path: path.join(process.env.SHOTS, 'vscode-panel.png') });
+  rmSync(more, { recursive: true });   // a folder that goes takes its views along
+  await shows(usual);
+});
+test('a line opens its view or its code, and the line of the tab in front is marked', async () => {
+  await press('Out', '.label-name'); await front(/^Out$/);
+  await press('Out', '[aria-label="Open the code"]'); await front(/^out\.view\.tsx as code$/);
+  await press('Opened by other views', '.label-name');
+  await until('its lines', async () => (await lines()).includes('2 Task'));
+  await press('Task', '.label-name'); await front(/^task\.view\.tsx as code$/);
+  await tab('board.view.tsx');
+  await until('the mark', () => window.evaluate(s => document.querySelector(s + '.selected .label-name')?.textContent === 'Office move', ROWS));
+  await window.evaluate(() => { for (const t of document.querySelectorAll<HTMLElement>('.tab')) if (/^(out|task)\.view/.test(t.dataset.resourceName ?? '')) (t.querySelector('.tab-actions .action-label') as HTMLElement)?.click(); });
+});
+test('one key switches between the view and its code, in the same tab', async () => {
+  const tabs = () => window.evaluate(() => document.querySelectorAll('.tab').length), before = await tabs();
+  const key = async () => { await window.$eval('.tab.active', e => (e as HTMLElement).focus()); await window.keyboard.down('Meta'); await window.keyboard.down('Shift'); await window.keyboard.press('KeyV'); await window.keyboard.up('Shift'); await window.keyboard.up('Meta'); };
+  await tab('board.view.tsx');
+  await key(); await front(/^board\.view\.tsx as code$/); await until('one tab', async () => (await tabs()) === before);
+  await key(); await front(/^Office move$/); await until('one tab', async () => (await tabs()) === before);
+});
+test('a second task takes the place of the first in its tab, and Back returns to it', async () => {
+  const pick = async (n: number) => {
+    await tab('board.view.tsx');
+    const f = await drawing(frames, 'Office move Everyone');
+    return until('a task on the board', () => f.evaluate(i => { const b = document.querySelectorAll<HTMLElement>('.board button')[i]; b?.click(); return b?.innerText.split('\n')[0]; }, n));
+  };
+  const task = (title: string) => until(`the task ${title}`, async () => { for (const f of frames()) if (await f.evaluate(t => document.querySelector('main.page > h1')?.textContent === t, title).catch(() => false)) return true; }, 6000);
+  const first = await pick(0); await task(first);
+  const second = await pick(1); await task(second);
+  assert.notEqual(first, second);
+  await until('the title of the second task', async () => (await inFront()) === second);
+  assert.equal(await window.evaluate(a => [...document.querySelectorAll('.tab')].filter(t => a.includes(t.textContent!.trim())).length, [first, second]), 1);
+  await until('Back', () => window.evaluate(() => { const b = document.querySelector<HTMLElement>('.editor-group-container.active .editor-actions [aria-label="Back"]'); b?.click(); return !!b; }), 6000);
+  await task(first);
+  await until('its title', async () => (await inFront()) === first);
+  // the task of an earlier test is before it, and nothing is before that one
+  await until('no Back any more', () => window.evaluate(() => { const b = document.querySelector<HTMLElement>('.editor-group-container.active .editor-actions [aria-label="Back"]'); b?.click(); return !b; }), 6000);
 });
 test('a view changes a record after a person allows it', async () => {
   await changes(r, async again => {

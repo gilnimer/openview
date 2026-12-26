@@ -1,5 +1,5 @@
 // One task of the office move.
-import { defineView, sql, useQuery } from '@openview/react';
+import { defineView, sql, useQuery, useTitle } from '@openview/react';
 import { markdown } from '@openview/markdown';
 import '../parts/board.css';
 
@@ -9,6 +9,7 @@ export default defineView({
   needs: { file: 'the file of a task' },
 }, function Task({ file }: { file: string }) {
   const { rows: [task], loading, error } = useQuery(sql`SELECT title, status, owner, due, body FROM tasks WHERE file = ${file}`);
+  useTitle(task?.title);
   if (error) return <p className="bad">{error}</p>;
   if (loading) return null;
   if (!task) return <p className="bad">There is no task {file}.</p>;

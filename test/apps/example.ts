@@ -15,7 +15,8 @@ export function example() {
   fs.mkdirSync(path.join(tasks, 'data/media'));
   fs.writeFileSync(path.join(tasks, 'data/media/dot.png'), Buffer.from(DOT, 'base64'));
   fs.writeFileSync(path.join(tasks, 'data/media/red.mp4'), Buffer.from(RED, 'base64'));
-  fs.writeFileSync(path.join(tasks, 'views/media.view.tsx'), `import { defineView, sql, useFile, useQuery } from '@openview/react';\nimport { files } from '@openview/files';\nexport default defineView({ title: 'Media', readers: { media: files('../data/media') } }, function Media() { const [dot, red] = useQuery(sql\`SELECT file FROM media ORDER BY name\`).rows, a = useFile(dot?.file), b = useFile(red?.file); return <main><p>Dot and film</p>{a.url && <img src={a.url} />}{b.url && <video src={b.url} muted autoPlay />}</main>; });`);
+  fs.writeFileSync(path.join(tasks, 'views/media.view.tsx'), `import { defineView, host, sql, useFile, useQuery } from '@openview/react';\nimport { files } from '@openview/files';\nexport default defineView({ title: 'Media', readers: { media: files('../data/media') } }, function Media() { const [dot, red] = useQuery(sql\`SELECT file FROM media ORDER BY name\`).rows, a = useFile(dot?.file), b = useFile(red?.file); return <main><p>Dot and film</p><i>{host()}</i>{a.url && <img src={a.url} />}{b.url && <video src={b.url} muted autoPlay />}</main>; });`);
+  fs.writeFileSync(path.join(tasks, 'views/pages.view.tsx'), `import { defineView, open } from '@openview/react';\nimport Self from './pages.view';\nexport default defineView({ title: 'Pages' }, function Pages({ page = 'one' }: { page?: string }) { return <main><p>Page {page}.</p><button onClick={() => open(Self, { page: page === 'one' ? 'two' : 'three' })}>go</button></main>; });`);
   const put = (file: string, change: (text: string) => string) => { const f = path.join(tasks, file); fs.writeFileSync(f, change(fs.readFileSync(f, 'utf8'))); };
   return { r, folder, tasks, put, remove: r.remove };
 }
@@ -34,8 +35,9 @@ export const drawing = (frames: () => Frame[], has: string, ms = 8000) => until(
   for (const f of frames()) if (await f.evaluate(h => typeof (globalThis as any).openview?.load === 'function' && document.body.innerText.replace(/\s+/g, ' ').toLowerCase().includes(h.toLowerCase()), has).catch(() => false)) return f;
 }, ms).catch(async e => { throw new Error(`${e.message}. The frames say:\n${(await Promise.all(frames().map(async f => `${f.url().slice(0, 60)}: ${await f.evaluate(() => document.body.innerText.slice(0, 300)).catch(String)}`))).join('\n')}`); });
 /** The view of the media: the picture has its size, and the film plays. */
-export async function media(frames: () => Frame[]) {
+export async function media(frames: () => Frame[], host: string) {
   const f = await drawing(frames, 'Dot and film'), now = () => f.evaluate(() => { const i = document.querySelector('img'), v = document.querySelector('video'); return `picture ${i?.naturalWidth}, film ${v?.videoWidth} ${v && v.currentTime > 0 ? 'plays' : 'stands'} ${v?.error?.message ?? ''}`.trim(); });
+  assert.equal(await f.$eval('i', e => e.textContent), host);
   await until('the picture and the film', async () => (await now()) === 'picture 1, film 16 plays', 6000).catch(async () => assert.equal(await now(), 'picture 1, film 16 plays'));
 }
 export const text = (f: Frame) => f.evaluate(() => (document.querySelector('main') ?? document.body).innerText);
