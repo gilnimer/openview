@@ -3,8 +3,8 @@
 //   node release.mjs make 0.2.0     checks, tests, sets the version, commits, and tags. Nothing leaves this computer
 //   git push origin main v0.2.0
 //   node release.mjs npm            publishes the packages to npm
-//   node release.mjs vscode         publishes the extension to the VS Code Marketplace
-//   node release.mjs chrome         makes the zip for the Chrome Web Store: a person uploads it
+//   node release.mjs vscode         makes the file for the VS Code Marketplace: a person uploads it
+//   node release.mjs chrome         makes the file for the Chrome Web Store: a person uploads it
 import { execFile, execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -59,7 +59,10 @@ if (what === 'make') {
     }
   } else if (what === 'vscode') {
     run('npm', 'run', 'package', '-w', 'openview-vscode');
-    run(at('node_modules/.bin/vsce'), 'publish', '--packagePath', at('apps/vscode/dist/openview.vsix'));
+    const vsix = at(`dist/openview-vscode-${version}.vsix`);
+    fs.mkdirSync(at('dist'), { recursive: true });
+    fs.copyFileSync(at('apps/vscode/dist/openview.vsix'), vsix);
+    console.log(`${vsix}\nUpload it at https://marketplace.visualstudio.com/manage`);
   } else {
     // the store has the key of its extensions, and gives it to each one
     const to = at('dist/chrome'), zip = at(`dist/openview-chrome-${version}.zip`), manifest = path.join(to, 'manifest.json');

@@ -12,7 +12,7 @@ export const PACKAGES = ['engine', 'react', 'markdown', 'files', 'dreamteamer', 
 
 export async function pack() {
   if (!version) throw new Error('package.json has no version');
-  fs.rmSync(at('dist'), { recursive: true, force: true });
+  for (const d of [out, types]) fs.rmSync(d, { recursive: true, force: true });
   execFileSync(process.execPath, [at('node_modules/typescript/bin/tsc'), '-p', at('tsconfig.json'), '--noEmit', 'false', '--declaration', '--emitDeclarationOnly', '--rootDir', at('.'), '--outDir', types], { stdio: 'inherit' });
   for (const name of PACKAGES) {
     const from = at('packages', name), to = path.join(out, name), p = json(path.join(from, 'package.json'));
