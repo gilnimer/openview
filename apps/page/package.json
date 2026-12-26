@@ -1,2 +1,2 @@
 { "name": "@openview/page", "version": "0.0.0", "private": true, "description": "A plain web page with the engine inside.", "type": "module",
-  "dependencies": { "@openview/engine": "*", "@openview/react": "*", "@openview/markdown": "*" } }
+  "dependencies": { "@openview/engine": "*", "@openview/react": "*", "@openview/markdown": "*", "@openview/files": "*" } }

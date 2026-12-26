@@ -7,7 +7,7 @@ const react: Framework = { name: '@openview/react', modules: ['@openview/react',
 const markdown: Reader = { name: '@openview/markdown', read: { markdown: async () => ({ columns: [], rows: [], gaps: [] }) } };
 const records: Writer = { name: '@openview/dreamteamer', write: { dreamteamer: () => ({ ready: async () => {}, mutate: async () => {} }) } };
 const HEAD = `import { defineView } from '@openview/react';\nimport { markdown } from '@openview/markdown';\n`;
-const make = (text: string, more: Record<string, string> = {}, writers = [records]) => { const files: Record<string, string> = { '/views/a.view.tsx': text, ...more }; return compile('/views/a.view.tsx', { read: async p => files[p] ?? null, list: async () => null }, [markdown], writers, [react]); };
+const make = (text: string, more: Record<string, string> = {}, writers = [records]) => { const files: Record<string, string> = { '/views/a.view.tsx': text, ...more }; return compile('/views/a.view.tsx', { read: async p => files[p] ?? null, bytes: async () => null, list: async () => null }, [markdown], writers, [react]); };
 
 test('what a view needs is read without running it', async () => {
   const c = await make(HEAD + `import B from './b.view';\nexport default defineView({ title: 'A', readers: { t: markdown('../t', { body: true }) }, needs: { id: 'an id' } }, () => <B />);`,

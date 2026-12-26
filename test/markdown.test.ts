@@ -4,7 +4,7 @@ import { markdown } from '../packages/markdown/src/reader.ts';
 import { resolve } from '../packages/engine/src/paths.ts';
 
 const from = (files: Record<string, string>) => ({
-  files: { read: async (p: string) => files[p] ?? null, list: async (d: string) => { const f = Object.keys(files).filter(x => x.startsWith(d + '/')); return f.length ? f : null; } },
+  files: { read: async (p: string) => files[p] ?? null, bytes: async () => null, list: async (d: string) => { const f = Object.keys(files).filter(x => x.startsWith(d + '/')); return f.length ? f : null; } },
   path: (w: string) => resolve('/views', w),
 });
 const read = (files: Record<string, string>, ...args: any[]) => markdown.read.markdown(from(files), ...args);

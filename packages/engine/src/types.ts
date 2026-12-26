@@ -12,6 +12,8 @@ export type Rows = { columns: Column[]; rows: Row[]; gaps: Gap[] };
 export type Files = {
   /** the text of a file, or null when there is none */
   read(path: string): Promise<string | null>;
+  /** the bytes of a file, or null when there is none */
+  bytes(path: string): Promise<Uint8Array | null>;
   /** every file in a folder and in the folders below it, or null when there is no such folder. Names that start with a
    *  dot, and node_modules, are left out */
   list(folder: string): Promise<string[] | null>;

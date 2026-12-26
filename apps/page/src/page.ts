@@ -1,18 +1,20 @@
 // A plain web page with the engine inside. This is all that a software must do to show open views.
 import { startEngine, type Files } from '@openview/engine';
 import { react } from '@openview/react/framework';
+import { files as listed } from '@openview/files/reader';
 import { markdown } from '@openview/markdown/reader';
 
 const get = async (url: string) => { const r = await fetch(url); return r.status === 404 ? null : r.ok ? r : Promise.reject(new Error(await r.text())); };
 const files: Files = {
   read: async path => (await get('/files/read?path=' + encodeURIComponent(path)))?.text() ?? null,
+  bytes: async path => { const r = await get('/files/read?path=' + encodeURIComponent(path)); return r && new Uint8Array(await r.arrayBuffer()); },
   list: async folder => (await get('/files/list?path=' + encodeURIComponent(folder)))?.json() ?? null,
   watch: changed => { const s = new EventSource('/files/watch'); s.onmessage = e => changed(JSON.parse(e.data)); return () => s.close(); },
 };
 const bytes = async (url: string) => new Uint8Array(await (await fetch(url)).arrayBuffer());
 const [worker, wasm, json] = await Promise.all([fetch('/worker.js').then(r => r.text()), bytes('/duckdb.wasm'), bytes('/json.wasm')]);
 
-const engine = await startEngine({ frameworks: [react], readers: [markdown], assets: { worker, wasm, json } });
+const engine = await startEngine({ frameworks: [react], readers: [markdown, listed], assets: { worker, wasm, json } });
 const element = document.getElementById('view')!;
 let shown: { close(): void } | null = null;
 

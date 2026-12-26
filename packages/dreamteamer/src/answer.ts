@@ -8,8 +8,8 @@ import type { Message } from './messages.ts';
 const real = (p: string) => { try { return fs.realpathSync(p); } catch { throw new Error(`there is no ${p}`); } };
 const isIn = (p: string, folder: string) => p === folder || p.startsWith(folder + path.sep);
 const plain = (v: unknown) => JSON.stringify(v == null || v === '' ? null : v);
-/** A time as a number: a view can show 2026-03-05 10:00:00+02 for a file that says 2026-03-05T08:00:00Z. */
-const time = (v: unknown) => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}([ T]\d{2}:\d{2}.*)?$/.test(v) ? Date.parse(v.length === 10 ? v + 'T00:00:00' : v.replace(' ', 'T').replace(/([+-]\d{2})$/, '$1:00')) : NaN);
+/** A time as a number: a view shows 2026-03-05 08:00:00, in UTC, for a file that says 2026-03-05T10:00:00+02:00. */
+const time = (v: unknown) => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}([ T]\d{2}:\d{2}.*)?$/.test(v) ? Date.parse(v.length === 10 || /(Z|[+-]\d{2}:?\d{2})$/i.test(v.slice(11)) ? v.replace(' ', 'T') : v.replace(' ', 'T') + 'Z') : NaN);
 /** No field, null and an empty text are the same. */
 const same = (a: unknown, b: unknown) => plain(a) === plain(b) || time(a) === time(b);
 

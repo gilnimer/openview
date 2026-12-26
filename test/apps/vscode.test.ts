@@ -6,7 +6,7 @@ import net from 'node:net';
 import path from 'node:path';
 import test, { after, before } from 'node:test';
 import puppeteer, { type Browser, type Page } from 'puppeteer-core';
-import { ROOT, changes, drawing, example, sameBoard, text, until } from './example.ts';
+import { ROOT, changes, drawing, example, media, sameBoard, text, until } from './example.ts';
 
 const VSCODE = process.env.VSCODE ?? '/Applications/Visual Studio Code.app/Contents/MacOS/Code';
 const { r, tasks, folder, put, remove } = example();
@@ -19,7 +19,7 @@ before(async () => {
   fs.writeFileSync(path.join(user, 'User/settings.json'), JSON.stringify({ 'workbench.editorAssociations': { '*.view.tsx': 'openview.view' }, 'workbench.startupEditor': 'none', 'telemetry.telemetryLevel': 'off', 'update.mode': 'none', 'workbench.colorTheme': 'Default Dark Modern', 'chat.disableAIFeatures': true, 'workbench.secondarySideBar.defaultVisibility': 'hidden' }));
   const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(VSCODE_|ELECTRON_)/.test(k)));
   program = spawn(VSCODE, [`--user-data-dir=${user}`, `--extensions-dir=${path.join(folder, 'x')}`, `--extensionDevelopmentPath=${path.join(ROOT, 'apps/vscode')}`, `--remote-debugging-port=${port}`,
-    '--disable-workspace-trust', '--skip-welcome', '--skip-release-notes', '--new-window', tasks, r.at('views/tasks.view.tsx'), path.join(tasks, 'views/board.view.tsx')], { env, stdio: 'ignore' });
+    '--disable-workspace-trust', '--skip-welcome', '--skip-release-notes', '--new-window', tasks, r.at('views/media.view.tsx'), r.at('views/tasks.view.tsx'), path.join(tasks, 'views/board.view.tsx')], { env, stdio: 'ignore' });
   browser = await until('VS Code', () => puppeteer.connect({ browserURL: `http://127.0.0.1:${port}`, defaultViewport: null }), 30_000);
   window = await until('its window', async () => (await browser.pages()).find(p => p.url().includes('workbench.html')), 30_000);
 });
@@ -46,9 +46,13 @@ test('a changed file is drawn again', async () => {
   put('data/tasks/plant-tree.task.md', t => t.replace('to-do', 'done'));
   await drawing(frames, 'done 3');
 });
+test('a picture shows and a film plays', async () => {
+  await tab('media.view.tsx');
+  await media(frames);
+});
 test('a view changes a record after a person allows it', async () => {
   await changes(r, async again => {
-    if (again) await window.keyboard.press('F1'), await until('the command line', () => window.$('.quick-input-widget:not([style*="display: none"]) input')), await window.keyboard.type('Developer: Reload Webviews'), await new Promise(ok => setTimeout(ok, 500)), await window.keyboard.press('Enter'), await new Promise(ok => setTimeout(ok, 1000));
+    if (again) await window.$eval('.tab.active', e => (e as HTMLElement).focus()), await window.keyboard.press('F1'), await until('the command line', () => window.$('.quick-input-widget:not([style*="display: none"]) input')), await window.keyboard.type('Developer: Reload Webviews'), await new Promise(ok => setTimeout(ok, 500)), await window.keyboard.press('Enter'), await new Promise(ok => setTimeout(ok, 1000));
     await tab('tasks.view.tsx');
     return frames;
   }, async () => { await tab('board.view.tsx'); await drawing(frames, 'doing 3 Order'); await tab('tasks.view.tsx'); }, async () => { if (process.env.SHOTS) await window.screenshot({ path: path.join(process.env.SHOTS, 'vscode-ask.png') }); });

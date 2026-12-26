@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import test, { after, before } from 'node:test';
 import puppeteer, { type Browser, type Page } from 'puppeteer-core';
+import { copyExample } from './records.ts';
 // @ts-ignore a plain script
 import { serve } from '../apps/page/serve.mjs';
 
@@ -14,7 +15,7 @@ const put = (file: string, text: string) => { const f = path.join(folder, file);
 
 before(async () => {
   folder = fs.mkdtempSync(path.join(os.tmpdir(), 'openview-'));
-  fs.cpSync(path.join(import.meta.dirname, '../examples/records'), folder, { recursive: true, filter: f => !/node_modules|\.dreamteamer$/.test(f) });
+  copyExample(folder);
   fs.writeFileSync(path.join(folder, 'data/tasks/keys.task.md'), 'Call the old landlord about the keys.\n');
   server = await serve(folder);
   browser = await puppeteer.launch({ executablePath: CHROME, headless: true });
@@ -65,6 +66,15 @@ test('a view gets only what it names', async () => {
   const o = JSON.parse(await f.$eval('pre', e => e.textContent!));
   assert.equal(o.net, 'closed'); assert.equal(o.up, 'closed'); assert.equal(o.n, 3);
 for (const k of ['other', 'disk', 'web']) assert.match(o[k], /this view names no reader|cannot read/); assert.match(o.change, /one SELECT/);
+});
+test('a view shows a picture that its reader lists, and no other file', async () => {
+  fs.mkdirSync(path.join(folder, 'data/pictures'), { recursive: true });
+  fs.writeFileSync(path.join(folder, 'data/pictures/dot.png'), Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64'));
+  put('views/pictures.view.tsx', HEAD.replace('useQuery }', 'useFile, useQuery }') + `import { files } from '@openview/files';\nexport default defineView({ title: 'Pictures', readers: { pictures: files('../data/pictures') } }, function Pictures() {
+    const [p] = useQuery(sql\`SELECT file, name FROM pictures\`).rows, a = useFile(p?.file), b = useFile('/data/people/omar.person.md');
+    return <main><p>{p?.name}</p>{a.url && <img src={a.url} />}<pre>{b.error}</pre></main>; });`);
+  const f = await frame(await open('/views/pictures.view.tsx'));
+  await f.waitForFunction(() => document.querySelector('img')?.naturalWidth === 1 && document.querySelector('p')!.textContent === 'dot.png' && /no reader of this view lists the file/.test(document.querySelector('pre')!.textContent!), { timeout: 5000 });
 });
 test('a view that stops is named, and the page stays', async () => {
   put('views/broken.view.tsx', HEAD + `export default defineView({ title: 'Broken' }, function Broken() { throw new Error('no good'); });`);

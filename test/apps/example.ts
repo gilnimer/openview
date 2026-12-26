@@ -5,11 +5,17 @@ import path from 'node:path';
 import type { Frame } from 'puppeteer-core';
 import { records } from '../records.ts';
 
+/** a picture of 1 × 1, and a red film of one second, 16 × 16. It is an MP4: VS Code itself cannot play WebM */
+const DOT = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', RED = 'AAAAIGZ0eXBpc29tAAACAGlzb21pc28yYXZjMW1wNDEAAAN3bW9vdgAAAGxtdmhkAAAAAAAAAAAAAAAAAAAD6AAAA+gAAQAAAQAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgAAAqJ0cmFrAAAAXHRraGQAAAADAAAAAAAAAAAAAAABAAAAAAAAA+gAAAAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAABAAAAAABAAAAAQAAAAAAAkZWR0cwAAABxlbHN0AAAAAAAAAAEAAAPoAAAQAAABAAAAAAIabWRpYQAAACBtZGhkAAAAAAAAAAAAAAAAAAAoAAAAKABVxAAAAAAALWhkbHIAAAAAAAAAAHZpZGUAAAAAAAAAAAAAAABWaWRlb0hhbmRsZXIAAAABxW1pbmYAAAAUdm1oZAAAAAEAAAAAAAAAAAAAACRkaW5mAAAAHGRyZWYAAAAAAAAAAQAAAAx1cmwgAAAAAQAAAYVzdGJsAAAAwXN0c2QAAAAAAAAAAQAAALFhdmMxAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAABAAEABIAAAASAAAAAAAAAABFExhdmM2My4xLjEwMiBsaWJ4MjY0AAAAAAAAAAAAAAAAGP//AAAAN2F2Y0MBZAAK/+EAGWdkAAqscgRewEQAAAMABAAAAwAoPEiWEYABAAdo6EODksiw/fj4AAAAABBwYXNwAAAAAQAAAAEAAAAUYnRydAAAAAAAABfwAAAAAAAAABhzdHRzAAAAAAAAAAEAAAAFAAAIAAAAABRzdHNzAAAAAAAAAAEAAAABAAAAOGN0dHMAAAAAAAAABQAAAAEAABAAAAAAAQAAKAAAAAABAAAQAAAAAAEAAAAAAAAAAQAACAAAAAAcc3RzYwAAAAAAAAABAAAAAQAAAAUAAAABAAAAKHN0c3oAAAAAAAAAAAAAAAUAAALKAAAADQAAAA0AAAANAAAADQAAABRzdGNvAAAAAAAAAAEAAAOnAAAAYXVkdGEAAABZbWV0YQAAAAAAAAAhaGRscgAAAAAAAAAAbWRpcmFwcGwAAAAAAAAAAAAAAAAsaWxzdAAAACSpdG9vAAAAHGRhdGEAAAABAAAAAExhdmY2My4xLjEwMgAAAAhmcmVlAAADBm1kYXQAAAKvBgX//6vcRem95tlIt5Ys2CDZI+7veDI2NCAtIGNvcmUgMTY1IHIzMjIyIGIzNTYwNWEgLSBILjI2NC9NUEVHLTQgQVZDIGNvZGVjIC0gQ29weWxlZnQgMjAwMy0yMDI1IC0gaHR0cDovL3d3dy52aWRlb2xhbi5vcmcveDI2NC5odG1sIC0gb3B0aW9uczogY2FiYWM9MSByZWY9MTYgZGVibG9jaz0xOjA6MCBhbmFseXNlPTB4MzoweDEzMyBtZT11bWggc3VibWU9MTAgcHN5PTEgcHN5X3JkPTEuMDA6MC4wMCBtaXhlZF9yZWY9MSBtZV9yYW5nZT0yNCBjaHJvbWFfbWU9MSB0cmVsbGlzPTIgOHg4ZGN0PTEgY3FtPTAgZGVhZHpvbmU9MjEsMTEgZmFzdF9wc2tpcD0xIGNocm9tYV9xcF9vZmZzZXQ9LTIgdGhyZWFkcz0xIGxvb2thaGVhZF90aHJlYWRzPTEgc2xpY2VkX3RocmVhZHM9MCBucj0wIGRlY2ltYXRlPTEgaW50ZXJsYWNlZD0wIGJsdXJheV9jb21wYXQ9MCBjb25zdHJhaW5lZF9pbnRyYT0wIGJmcmFtZXM9OCBiX3B5cmFtaWQ9MiBiX2FkYXB0PTIgYl9iaWFzPTAgZGlyZWN0PTMgd2VpZ2h0Yj0xIG9wZW5fZ29wPTAgd2VpZ2h0cD0yIGtleWludD0yNTAga2V5aW50X21pbj01IHNjZW5lY3V0PTQwIGludHJhX3JlZnJlc2g9MCByY19sb29rYWhlYWQ9NjAgcmM9Y3JmIG1idHJlZT0xIGNyZj00MC4wIHFjb21wPTAuNjAgcXBtaW49MCBxcG1heD02OSBxcHN0ZXA9NCBpcF9yYXRpbz0xLjQwIGFxPTE6MS4wMACAAAAAE2WIgQACX/47s8CkvCE3RWzNQVEAAAAJQZoIjYh//5yAAAAACUGeEEcQQ//ggQAAAAkBnhgmiH//4oAAAAAJAZ4YbUh//+KB';
 export const ROOT = path.join(import.meta.dirname, '../..');
 export function example() {
   const r = records(), { folder, root: tasks } = r;
   fs.writeFileSync(path.join(folder, 'outside.md'), '---\ntitle: outside\n---\n');
   fs.writeFileSync(path.join(tasks, 'views/out.view.tsx'), `import { defineView, sql, useQuery } from '@openview/react';\nimport { markdown } from '@openview/markdown';\nexport default defineView({ title: 'Out', readers: { files: markdown('../..') } }, function Out() { const q = useQuery(sql\`SELECT file FROM files\`); return <pre>{q.error ?? JSON.stringify(q.rows)}</pre>; });`);
+  fs.mkdirSync(path.join(tasks, 'data/media'));
+  fs.writeFileSync(path.join(tasks, 'data/media/dot.png'), Buffer.from(DOT, 'base64'));
+  fs.writeFileSync(path.join(tasks, 'data/media/red.mp4'), Buffer.from(RED, 'base64'));
+  fs.writeFileSync(path.join(tasks, 'views/media.view.tsx'), `import { defineView, sql, useFile, useQuery } from '@openview/react';\nimport { files } from '@openview/files';\nexport default defineView({ title: 'Media', readers: { media: files('../data/media') } }, function Media() { const [dot, red] = useQuery(sql\`SELECT file FROM media ORDER BY name\`).rows, a = useFile(dot?.file), b = useFile(red?.file); return <main><p>Dot and film</p>{a.url && <img src={a.url} />}{b.url && <video src={b.url} muted autoPlay />}</main>; });`);
   const put = (file: string, change: (text: string) => string) => { const f = path.join(tasks, file); fs.writeFileSync(f, change(fs.readFileSync(f, 'utf8'))); };
   return { r, folder, tasks, put, remove: r.remove };
 }
@@ -27,6 +33,11 @@ export async function until<T>(what: string, f: () => Promise<T | null | undefin
 export const drawing = (frames: () => Frame[], has: string, ms = 8000) => until(`a view with "${has}"`, async () => {
   for (const f of frames()) if (await f.evaluate(h => typeof (globalThis as any).openview?.load === 'function' && document.body.innerText.replace(/\s+/g, ' ').toLowerCase().includes(h.toLowerCase()), has).catch(() => false)) return f;
 }, ms).catch(async e => { throw new Error(`${e.message}. The frames say:\n${(await Promise.all(frames().map(async f => `${f.url().slice(0, 60)}: ${await f.evaluate(() => document.body.innerText.slice(0, 300)).catch(String)}`))).join('\n')}`); });
+/** The view of the media: the picture has its size, and the film plays. */
+export async function media(frames: () => Frame[]) {
+  const f = await drawing(frames, 'Dot and film'), now = () => f.evaluate(() => { const i = document.querySelector('img'), v = document.querySelector('video'); return `picture ${i?.naturalWidth}, film ${v?.videoWidth} ${v && v.currentTime > 0 ? 'plays' : 'stands'} ${v?.error?.message ?? ''}`.trim(); });
+  await until('the picture and the film', async () => (await now()) === 'picture 1, film 16 plays', 6000).catch(async () => assert.equal(await now(), 'picture 1, film 16 plays'));
+}
 export const text = (f: Frame) => f.evaluate(() => (document.querySelector('main') ?? document.body).innerText);
 // a task becomes late as days pass: that word is left out
 export const sameBoard = async (f: Frame) => assert.equal((await text(f)).replace(/\s+/g, ' ').replaceAll(', late', '').trim(), BOARD);

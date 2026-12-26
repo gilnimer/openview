@@ -68,6 +68,7 @@ The command runs the dreamteamer that is installed in the project, so name only 
 | [`packages/engine`](packages/engine) | Shows a view. Any software can put it inside. |
 | [`packages/react`](packages/react) | What you import to write a view. |
 | [`packages/markdown`](packages/markdown) | Reader for folders of Markdown files. |
+| [`packages/files`](packages/files) | Reader for the names of files, such as pictures. `useFile(file)` gets the content of one. |
 | [`packages/dreamteamer`](packages/dreamteamer) | Writer for the records of a [dreamteamer](https://www.npmjs.com/package/dreamteamer) project. |
 | [`packages/pane`](packages/pane) | Puts the engine in a closed page, for software that has the files outside it. |
 | [`apps/page`](apps/page) | A plain web page with [the engine inside](apps/page/src/page.ts). |

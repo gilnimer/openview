@@ -2,7 +2,7 @@
 // message to the engine.
 import type { Look } from './types.ts';
 
-const POLICY = "default-src 'none'; script-src SCRIPTS; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; form-action 'none'; base-uri 'none'";
+const POLICY = "default-src 'none'; script-src SCRIPTS; style-src 'unsafe-inline'; img-src data: blob:; media-src blob:; font-src data:; form-action 'none'; base-uri 'none'";
 
 /** Runs in the frame, before anything else: the files of the view, and how one file gets another. */
 const LOADER = `{
@@ -15,6 +15,7 @@ const LOADER = `{
       const r = document.documentElement.style;
       for (const k of ['text', 'quiet', 'back', 'raised', 'line', 'accent', 'good', 'warn', 'bad', 'font', 'font-fixed']) look[k] ? r.setProperty('--ov-' + k, look[k]) : r.removeProperty('--ov-' + k);
       r.colorScheme = look.scheme ?? '';
+      document.documentElement.dataset.look = look.text ? 'given' : 'own';   // for a view with colours of its own: did the software give its colours?
     },
     load(file) {
       if (done.has(file)) return done.get(file).exports;

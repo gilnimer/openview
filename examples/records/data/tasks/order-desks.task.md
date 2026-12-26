@@ -1,6 +1,6 @@
 ---
 title: Order twelve desks
-status: done
+status: doing
 owner: people/dana
 due: 2026-12-22
 ---

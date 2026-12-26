@@ -1,10 +1,11 @@
 // The closed page: the engine. It has no files and no network; the page around it gives both the files and the database.
 import { runPane } from '@openview/pane/inside';
 import { react } from '@openview/react/framework';
+import { files } from '@openview/files/reader';
 import { markdown } from '@openview/markdown/reader';
 import { dreamteamer } from '@openview/dreamteamer/writer';
 
 runPane({
   port: { send: m => parent.postMessage(m, '*'), hear: f => addEventListener('message', e => { if (e.source === parent) f(e.data); }) },
-  element: document.getElementById('view')!, frameworks: [react], readers: [markdown], writers: run => [dreamteamer(m => run('@openview/dreamteamer', m))],
+  element: document.getElementById('view')!, frameworks: [react], readers: [markdown, files], writers: run => [dreamteamer(m => run('@openview/dreamteamer', m))],
 });

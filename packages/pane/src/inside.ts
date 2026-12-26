@@ -16,10 +16,10 @@ export function runPane({ port, element, frameworks, readers, writers, assets, n
   const send = (m: FromPage) => port.send(m);
   const waiting = new Map<number, { ok(v: any): void; no(e: Error): void }>(), watching = new Set<(paths: string[]) => void>();
   let count = 0, engine: Promise<Engine> | null = null, opened: Opened | null = null;
-  const ask = <T>(is: 'read' | 'list', path: string) => new Promise<T>((ok, no) => { waiting.set(++count, { ok, no }); send({ pane: 1, is, id: count, path }); });
+  const ask = <T>(is: 'read' | 'bytes' | 'list', path: string) => new Promise<T>((ok, no) => { waiting.set(++count, { ok, no }); send({ pane: 1, is, id: count, path }); });
   const run = (writer: string, message: unknown) => new Promise((ok, no) => { waiting.set(++count, { ok, no }); send({ pane: 1, is: 'write', id: count, writer, message }); });
   const files: Files = {
-    read: path => ask('read', path), list: path => ask('list', path),
+    read: path => ask('read', path), bytes: path => ask('bytes', path), list: path => ask('list', path),
     watch: f => { watching.add(f); return () => { watching.delete(f); }; },
   };
 

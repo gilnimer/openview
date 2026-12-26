@@ -8,7 +8,7 @@ import test, { after, before } from 'node:test';
 import { pathToFileURL } from 'node:url';
 import puppeteer, { type Browser, type Page } from 'puppeteer-core';
 import { setup } from '../../packages/dreamteamer/src/setup.ts';
-import { ROOT, changes, drawing, example, sameBoard, text, until } from './example.ts';
+import { ROOT, changes, drawing, example, media, sameBoard, text, until } from './example.ts';
 
 const cache = path.join(os.homedir(), 'Library/Caches/ms-playwright');
 const CHROMIUM = process.env.CHROMIUM ?? fs.readdirSync(cache).filter(d => /^chromium-\d+$/.test(d)).sort().reverse().map(d => path.join(cache, d, 'chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing')).find(f => fs.existsSync(f))!;
@@ -57,6 +57,10 @@ test('a changed file is drawn again, and so is a changed view', async () => {
   await drawing(() => p.frames(), 'done 3');
   put('views/board.view.tsx', t => t.replace('<h1>Office move</h1>', '<h1>Changed</h1>'));
   await drawing(() => p.frames(), 'Changed');
+});
+test('a picture shows and a film plays', async () => {
+  const p = await open('views/media.view.tsx');
+  await media(() => p.frames());
 });
 test('nothing outside the folder is read, and the web is never asked', async () => {
   const p = await open('views/out.view.tsx');

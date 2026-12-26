@@ -49,7 +49,7 @@ function draw(context: vscode.ExtensionContext, uri: vscode.Uri, values: Record<
   });
   panel.onDidDispose(() => pane.close());
   web.html = `<!doctype html><html><head><meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'nonce-${nonce}' 'wasm-unsafe-eval'; worker-src blob:; connect-src blob: ${web.cspSource}; style-src 'unsafe-inline'; img-src data: blob:; font-src data:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'nonce-${nonce}' 'wasm-unsafe-eval'; worker-src blob:; connect-src blob: ${web.cspSource}; style-src 'unsafe-inline'; img-src data: blob:; media-src blob:; font-src data:">
 <style>html,body{height:100%;margin:0;padding:0}#view{height:100%}</style></head>
 <body data-nonce="${nonce}" data-worker="${at('worker.js')}" data-wasm="${at('duckdb.wasm')}" data-json="${at('json.wasm')}"><div id="view"></div><script nonce="${nonce}" src="${at('inside.js')}"></script></body></html>`;
 }
@@ -80,6 +80,7 @@ function filesOf(folder: vscode.WorkspaceFolder): Files {
   const kind = async (uri: vscode.Uri) => { try { return (await vscode.workspace.fs.stat(uri)).type; } catch { return 0; } };
   return {
     async read(p) { const uri = inside(p); return (await kind(uri)) & vscode.FileType.File ? new TextDecoder().decode(await vscode.workspace.fs.readFile(uri)) : null; },
+    async bytes(p) { const uri = inside(p); return (await kind(uri)) & vscode.FileType.File ? new Uint8Array(await vscode.workspace.fs.readFile(uri)) : null; },   // a copy: VS Code gives a Buffer, and its messages turn a Buffer into text
     async list(p) { const uri = inside(p); return (await kind(uri)) & vscode.FileType.Directory ? list(uri) : null; },
     watch(changed) {
       const w = vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(folder, '**/*'));

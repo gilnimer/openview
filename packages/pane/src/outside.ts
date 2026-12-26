@@ -19,7 +19,7 @@ export function servePane({ port, file, values = {}, files, look, assets, writer
   port.hear((m: FromPage) => {
     if (m?.pane !== 1) return;
     if (m.is === 'ready') { send({ pane: 1, is: 'open', file, values, look, assets, allowed: allowed?.() }); stop ??= files.watch?.(paths => send({ pane: 1, is: 'changed', paths })); }
-    else if (m.is === 'read' || m.is === 'list') answer(m.id, files[m.is](m.path));
+    else if (m.is === 'read' || m.is === 'bytes' || m.is === 'list') answer(m.id, files[m.is](m.path));
     else if (m.is === 'write') answer(m.id, Object.hasOwn(writers, m.writer) ? writers[m.writer](m.message) : Promise.reject(new Error(`This software cannot change files with ${m.writer}`)));
     else if (m.is === 'allow') onAllow?.(m.what);
     else if (m.is === 'view') onOpen({ file: m.file, values: m.values });

@@ -107,6 +107,17 @@ function open(o: OpenOptions, engine: EngineOptions, database: Database): Opened
     return database.ask(sql, given, over);
   }
 
+  /** The bytes of a file, for a picture or a video. Only of a file that a reader of this view lists in its column `file`. */
+  async function bytes(view: string, at: string) {
+    const named = made?.views.get(view);
+    if (!named) throw new Error(`${view} is not a part of this view`);
+    for (const s of Object.values(named.readers)) if ((await rowsOf(view, s)).rows.some(r => r.file === at)) {
+      const b = await files.bytes(at);
+      if (!b) throw new Error(`there is no file ${at}`);
+      return b;
+    }
+    throw new Error(`no reader of this view lists the file ${at}`);
+  }
   /** One of the `writers` that a view names. `what` says which view, and what it can change. */
   function writerOf(view: string, name: string): { what: string; writes: Writes } {
     const c = made?.views.get(view)?.writers[name];
@@ -157,6 +168,7 @@ function open(o: OpenOptions, engine: EngineOptions, database: Database): Opened
     const m = e.data;
     if (!frame || e.source !== frame.contentWindow || m?.openview !== 1) return;
     if (m.is === 'question') answer(m.view, String(m.sql), m.values ?? {}).then(r => send({ is: 'rows', id: m.id, ...r }), x => send({ is: 'rows', id: m.id, failed: String(x.message ?? x) }));
+    else if (m.is === 'file') bytes(String(m.view), String(m.file)).then(b => send({ is: 'done', id: m.id, value: b }), x => send({ is: 'done', id: m.id, failed: String(x.message ?? x) }));
     else if (m.is === 'ready' || m.is === 'mutate') {
       const from = frame, end = (failed?: string) => { if (frame === from) send({ is: 'done', id: m.id, failed }); };   // after a new drawing, nobody waits
       (m.is === 'ready' ? isReady(String(m.view), String(m.writer)) : mutate(String(m.view), String(m.writer), m.file, m.change)).then(() => end(), x => end(String(x.message ?? x)));

@@ -58,6 +58,27 @@ export function useQuery<R = Row>(question: Question): Answer<R> {
   return { rows: got.rows, error: got.error, loading: got.key !== key };
 }
 
+const KINDS: Record<string, string> = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', avif: 'image/avif', svg: 'image/svg+xml', mp4: 'video/mp4', m4v: 'video/mp4', mov: 'video/quicktime', webm: 'video/webm', mp3: 'audio/mpeg', wav: 'audio/wav' };
+/** A file as an address for <img>, <video> or <audio>. The file must be in the column `file` of a reader that this view
+ *  names. null asks for nothing. It is read again when files change. */
+export function useFile(file: string | null | undefined): { url: string | null; loading: boolean; error: string | null } {
+  const view = React.useContext(Here);
+  const [got, set] = React.useState<{ file: string; url: string | null; error: string | null } | null>(null);
+  const [change, again] = React.useReducer((n: number) => n + 1, 0);
+  React.useEffect(() => onChange(again), []);
+  React.useEffect(() => {
+    if (!file) return;
+    let live = true;
+    request<Uint8Array<ArrayBuffer>>({ is: 'file', view, file }).then(
+      b => { if (live) set({ file, url: URL.createObjectURL(new Blob([b], { type: KINDS[file.split('.').pop()!.toLowerCase()] })), error: null }); },
+      (e: Error) => { if (live) set({ file, url: null, error: e.message }); });
+    return () => { live = false; };
+  }, [view, file, change]);
+  React.useEffect(() => () => { if (got?.url) URL.revokeObjectURL(got.url); }, [got?.url]);
+  const mine = got?.file === file ? got : null;
+  return { url: mine?.url ?? null, loading: !!file && !mine, error: mine?.error ?? null };
+}
+
 /** New values for one file: for each field, the value that the view shows now, and the new one. An empty field is null. */
 export type Change = Record<string, { from: unknown; to: unknown }>;
 export type Writer = {

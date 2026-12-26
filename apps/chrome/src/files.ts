@@ -53,6 +53,7 @@ export function filesOf(root: string): Files & { /** looks for changes at once, 
   return {
     lookNow: () => hurry(),
     async read(p) { inside(p); const t = await text(p); seen.set(p, t); return t; },
+    async bytes(p) { inside(p); try { const r = await fetch(url(p), { cache: 'no-store' }); return r.status === 200 ? new Uint8Array(await r.arrayBuffer()) : null; } catch { return null; } },
     async list(p) { inside(p); const l = await walk(p); lists.set(p, l); return l && [...l.keys()]; },
     watch(changed) {
       let on = true;

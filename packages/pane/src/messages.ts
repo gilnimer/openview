@@ -11,7 +11,7 @@ export type ToPage =
   | { pane: 1; is: 'look'; look: Look };
 export type FromPage =
   | { pane: 1; is: 'ready' }
-  | { pane: 1; is: 'read' | 'list'; id: number; path: string }
+  | { pane: 1; is: 'read' | 'bytes' | 'list'; id: number; path: string }
   | { pane: 1; is: 'write'; id: number; writer: string; message: unknown }
   | { pane: 1; is: 'allow'; what: string }
   | { pane: 1; is: 'view'; file: string; values: Record<string, unknown> }

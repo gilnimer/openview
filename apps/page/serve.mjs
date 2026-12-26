@@ -22,7 +22,7 @@ export function serve(folder, port = 0) {
     if (u.pathname.startsWith('/files/')) {
       const f = inside(u.searchParams.get('path') ?? ''), is = f && fs.statSync(f);
       if (u.pathname === '/files/list' && is && is.isDirectory()) return say(200, JSON.stringify(list(f)), 'application/json');
-      if (u.pathname === '/files/read' && is && is.isFile()) return say(200, fs.readFileSync(f, 'utf8'));
+      if (u.pathname === '/files/read' && is && is.isFile()) return say(200, fs.readFileSync(f));
       return say(404, 'Not here');
     }
     const f = path.join(page, u.pathname === '/' ? 'index.html' : path.basename(u.pathname));

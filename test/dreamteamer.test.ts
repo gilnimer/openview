@@ -32,6 +32,13 @@ test('a field is emptied and filled with null and a value', async () => {
   await mutate({ due: { from: '2027-02-01', to: null } });
   assert.doesNotMatch(r.read('data/tasks/plant-tree.task.md'), /due/);
 });
+test('a time is the same time in another zone', async () => {
+  const at = r.at('modules/default/collections/tasks.collection.yaml'), task = r.at('data/tasks/sign-lease.task.md');
+  fs.writeFileSync(at, fs.readFileSync(at, 'utf8').replace("  body:", "  signed: { type: datetime, description: When. }\n  body:")); r.dt('compile');
+  fs.writeFileSync(task, fs.readFileSync(task, 'utf8').replace('status:', "signed: '2026-11-30T10:00:00+02:00'\nstatus:"));
+  await assert.rejects(mutate({ signed: { from: '2026-11-30 10:00:00', to: null } }, task), /signed is/);
+  await mutate({ signed: { from: '2026-11-30 08:00:00', to: null } }, task);
+});
 const out = path.join(r.folder, 'outside.task.md');
 fs.writeFileSync(out, '---\ntitle: outside\nstatus: to-do\n---\n');
 const move = r.at('data/tasks/move-servers.task.md'), CHANGE = { status: { from: 'to-do', to: 'done' } };

@@ -18,5 +18,5 @@ addEventListener('message', e => {
   if (e.source !== parent || e.data?.openview !== 1) return;
   const m = e.data;
   if (m.is === 'changed') listeners.forEach(f => f());
-  else if (m.is === 'rows' || m.is === 'done') { const w = waiting.get(m.id); waiting.delete(m.id); m.failed ? w?.no(new Error(m.failed)) : w?.ok(m.rows); }
+  else if (m.is === 'rows' || m.is === 'done') { const w = waiting.get(m.id); waiting.delete(m.id); m.failed ? w?.no(new Error(m.failed)) : w?.ok(m.rows ?? m.value); }
 });
