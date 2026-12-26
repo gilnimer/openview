@@ -23,6 +23,18 @@ npm run example    # prints an address: open it in a browser
 npm test
 ```
 
+## Open the same file in VS Code and in Chrome
+
+```sh
+npm run package                                                # builds both extensions
+code --install-extension apps/vscode/dist/openview.vsix
+```
+
+- **VS Code:** open this folder and click [`examples/tasks/views/board.view.tsx`](examples/tasks/views/board.view.tsx). For your own folders, right-click a `.view.tsx` file, then *Open With… → Open View*.
+- **Chrome:** go to `chrome://extensions`, turn on *Developer mode*, and load `apps/chrome/dist` with *Load unpacked*. In the details of the extension, turn on *Allow access to file URLs*. Then drag the same file into Chrome. It asks which folder the view may read.
+
+`npm run test:apps` does this in both programs. It needs VS Code, and Chromium from Playwright.
+
 [The example](examples/tasks) is a folder of tasks, and [a view](examples/tasks/views/board.view.tsx) that draws them.
 
 | folder | what it is |
@@ -30,4 +42,7 @@ npm test
 | [`packages/engine`](packages/engine) | Shows a view. Any software can put it inside. |
 | [`packages/react`](packages/react) | What you import to write a view. |
 | [`packages/markdown`](packages/markdown) | Reader for folders of Markdown files. |
+| [`packages/pane`](packages/pane) | Puts the engine in a closed page, for software that has the files outside it. |
 | [`apps/page`](apps/page) | A plain web page with [the engine inside](apps/page/src/page.ts). |
+| [`apps/vscode`](apps/vscode) | The VS Code extension. |
+| [`apps/chrome`](apps/chrome) | The Chrome extension. It only reads. |

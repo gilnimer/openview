@@ -1,0 +1,10 @@
+{
+  "name": "@openview/pane",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The engine in a web page of its own, for software that has the files outside that page.",
+  "license": "MIT",
+  "type": "module",
+  "exports": { "./inside": "./src/inside.ts", "./outside": "./src/outside.ts" },
+  "dependencies": { "@openview/engine": "*" }
+}

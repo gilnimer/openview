@@ -7,7 +7,9 @@
     "build": "node build.mjs",
     "example": "node build.mjs && node apps/page/serve.mjs examples/tasks /views/board.view.tsx",
     "types": "tsc -p tsconfig.json",
-    "test": "node build.mjs && node --test test/*.test.ts"
+    "test": "node build.mjs && node --test test/*.test.ts",
+    "test:apps": "node build.mjs && node --test test/apps/*.test.ts",
+    "package": "node build.mjs && npm run package -w openview-vscode"
   },
   "devDependencies": {
     "@types/node": "^26.6.6",

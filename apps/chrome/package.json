@@ -1,0 +1,9 @@
+{
+  "name": "openview-chrome",
+  "version": "0.0.1",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "dependencies": { "@openview/pane": "*", "@openview/react": "*", "@openview/markdown": "*" },
+  "devDependencies": { "@types/chrome": "^0.1.0" }
+}

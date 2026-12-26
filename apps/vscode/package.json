@@ -1,0 +1,27 @@
+{
+  "name": "openview-vscode",
+  "displayName": "Open View",
+  "description": "A .view.tsx file opens as its drawing.",
+  "version": "0.0.1",
+  "publisher": "gilnimer",
+  "private": true,
+  "license": "MIT",
+  "repository": { "type": "git", "url": "https://github.com/gilnimer/openview.git" },
+  "engines": { "vscode": "^1.95.0" },
+  "main": "./dist/extension.cjs",
+  "files": ["dist"],
+  "capabilities": { "untrustedWorkspaces": { "supported": false, "description": "A view is code of the folder." } },
+  "contributes": {
+    "customEditors": [{ "viewType": "openview.view", "displayName": "Open View", "priority": "option", "selector": [{ "filenamePattern": "*.view.tsx" }] }],
+    "commands": [
+      { "command": "openview.code", "title": "Open View: Show the code beside", "icon": "$(go-to-file)" },
+      { "command": "openview.show", "title": "Open View: Show the view beside", "icon": "$(open-preview)" }
+    ],
+    "menus": { "editor/title": [
+      { "command": "openview.code", "when": "activeCustomEditorId == openview.view", "group": "navigation" },
+      { "command": "openview.show", "when": "resourceFilename =~ /\\.view\\.tsx$/ && !activeCustomEditorId", "group": "navigation" }
+    ] }
+  },
+  "scripts": { "package": "vsce package --no-dependencies -o dist/openview.vsix" },
+  "devDependencies": { "@types/vscode": "^1.95.0", "@vscode/vsce": "^3.0.0" }
+}

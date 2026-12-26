@@ -1,6 +1,8 @@
 // The closed frame a view runs in. It has no address of its own, no network and no storage. The only way out is a
 // message to the engine.
-const POLICY = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; form-action 'none'; base-uri 'none'";
+import type { Look } from './types.ts';
+
+const POLICY = "default-src 'none'; script-src SCRIPTS; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; form-action 'none'; base-uri 'none'";
 
 /** Runs in the frame, before anything else: the files of the view, and how one file gets another. */
 const LOADER = `{
@@ -9,6 +11,11 @@ const LOADER = `{
   globalThis.openview = {
     modules: {}, readers: {}, files: {}, onView() {},
     style(css) { const s = document.createElement('style'); s.textContent = css; document.head.append(s); },
+    look(look) {
+      const r = document.documentElement.style;
+      for (const k of ['text', 'quiet', 'back', 'raised', 'line', 'accent', 'good', 'warn', 'bad', 'font', 'font-fixed']) look[k] ? r.setProperty('--ov-' + k, look[k]) : r.removeProperty('--ov-' + k);
+      r.colorScheme = look.scheme ?? '';
+    },
     load(file) {
       if (done.has(file)) return done.get(file).exports;
       const [imports, run] = openview.files[file], module = { exports: {} };
@@ -18,6 +25,7 @@ const LOADER = `{
       return module.exports;
     },
   };
+  addEventListener('message', e => { if (e.source === parent && e.data?.openview === 1 && e.data.is === 'look') openview.look(e.data.look); });
 }`;
 
 const LOOK = `:root{color-scheme:light dark;--ov-text:light-dark(#1f2328,#e6edf3);--ov-quiet:light-dark(#656d76,#8d96a0);--ov-back:light-dark(#fff,#0d1117);--ov-raised:light-dark(#f6f8fa,#161b22);--ov-line:light-dark(#d0d7de,#30363d);
@@ -26,8 +34,9 @@ const LOOK = `:root{color-scheme:light dark;--ov-text:light-dark(#1f2328,#e6edf3
 
 const safe = (js: string) => js.replace(/<\/(script)/gi, '<\\/$1').replace(/<!--/g, '<\\!--');
 
-export function frameText(o: { framework: string; view: string; start: { file: string; values: Record<string, unknown> } }): string {
-  const script = (js: string) => `<script>${safe(js)}</script>`;
-  return `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${POLICY}"><style>${LOOK}</style></head><body><div id="root"></div>`
-    + script(LOADER) + script(o.framework) + script(o.view) + script(`openview.start(${JSON.stringify(o.start)})`) + '</body></html>';
+export function frameText(o: { framework: string; view: string; look?: Look; nonce?: string; start: { file: string; values: Record<string, unknown> } }): string {
+  const script = (js: string) => `<script${o.nonce ? ` nonce="${o.nonce}"` : ''}>${safe(js)}</script>`;
+  const policy = POLICY.replace('SCRIPTS', o.nonce ? `'nonce-${o.nonce}'` : "'unsafe-inline'");
+  return `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${policy}"><style>${LOOK}</style></head><body><div id="root"></div>`
+    + script(LOADER) + script(o.framework) + script(o.view) + script(`openview.look(${JSON.stringify(o.look ?? {})})`) + script(`openview.start(${JSON.stringify(o.start)})`) + '</body></html>';
 }

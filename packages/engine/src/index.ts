@@ -3,7 +3,7 @@ import { compile, type Compiled } from './compile.ts';
 import { startDatabase, type Database } from './database.ts';
 import { frameText } from './frame.ts';
 import { folderOf, resolve } from './paths.ts';
-import type { Files, Framework, Gap, Reader, Rows, Source } from './types.ts';
+import type { Files, Framework, Gap, Look, Reader, Rows, Source } from './types.ts';
 
 export type * from './types.ts';
 
@@ -14,6 +14,8 @@ export type EngineOptions = {
   readers: Reader[];
   /** the database, from this package's dist folder: worker.js, duckdb.wasm and json.wasm */
   assets: { worker: string; wasm: Uint8Array; json: Uint8Array };
+  /** for a page whose policy lets only marked scripts run: the mark */
+  nonce?: string;
 };
 export type OpenOptions = {
   /** the view file */
@@ -22,12 +24,13 @@ export type OpenOptions = {
   values?: Record<string, unknown>;
   files: Files;
   element: HTMLElement;
+  look?: Look;
   /** the view asked to open another view. Without this, the engine says that this software cannot */
   onOpen?(view: { file: string; values: Record<string, unknown> }): void;
   onState?(state: State): void;
 };
 export type State = { is: 'opening' } | { is: 'drawn'; title: string; gaps: Gap[] } | { is: 'failed'; says: string };
-export type Opened = { close(): void };
+export type Opened = { look(l: Look): void; close(): void };
 export type Engine = { open(o: OpenOptions): Opened; close(): Promise<void> };
 
 export async function startEngine(o: EngineOptions): Promise<Engine> {
@@ -36,12 +39,13 @@ export async function startEngine(o: EngineOptions): Promise<Engine> {
 }
 
 const CSS = `.ov{display:flex;flex-direction:column;min-height:0}.ov>iframe{flex:1;min-height:0;width:100%;border:0;display:block}
-.ov-says{font:13px/1.5 system-ui,sans-serif;padding:8px 14px;border-top:1px solid #d29922;background:#fff8e5;color:#4d3800;margin:0;white-space:pre-wrap}
-.ov-says.bad{border-color:#cf222e;background:#ffebe9;color:#82071e}.ov-says summary{cursor:pointer}.ov-says ul{margin:4px 0 0;padding-left:18px}`;
+.ov-says{font:13px/1.5 system-ui,sans-serif;padding:8px 14px;border-top:1px solid #d29922;background:color-mix(in srgb,#d29922 14%,transparent);color:inherit;margin:0;white-space:pre-wrap}
+.ov-says.bad{border-color:#cf222e;background:color-mix(in srgb,#cf222e 14%,transparent)}.ov-says summary{cursor:pointer}.ov-says ul{margin:4px 0 0;padding-left:18px}`;
 
 function open(o: OpenOptions, engine: EngineOptions, database: Database): Opened {
   if (!document.getElementById('ov-css')) { const s = document.createElement('style'); s.id = 'ov-css'; s.textContent = CSS; document.head.append(s); }
   const { element, files, file } = o, values = o.values ?? {};
+  let look = o.look;
   element.classList.add('ov');
   let frame: HTMLIFrameElement | null = null, made: Compiled | null = null, turn = 0, title = '';
   let tables = new Map<string, Promise<Rows>>();
@@ -73,7 +77,7 @@ function open(o: OpenOptions, engine: EngineOptions, database: Database): Opened
       frame = document.createElement('iframe');
       frame.setAttribute('sandbox', 'allow-scripts');
       frame.title = title;
-      frame.srcdoc = frameText({ framework: c.framework.script, view: c.script, start: { file, values } });
+      frame.srcdoc = frameText({ framework: c.framework.script, view: c.script, look, nonce: engine.nonce, start: { file, values } });
       notes.replaceChildren();
       element.replaceChildren(frame, notes);
     } catch (e: any) { if (mine === turn) { made = null; fail(e.message); } }
@@ -116,5 +120,5 @@ function open(o: OpenOptions, engine: EngineOptions, database: Database): Opened
     database.forget().then(() => send({ is: 'changed' }));
   });
   draw();
-  return { close() { turn++; frame = null; removeEventListener('message', hear); stop?.(); element.replaceChildren(); element.classList.remove('ov'); } };
+  return { look(l) { look = l; send({ is: 'look', look: l }); }, close() { turn++; frame = null; removeEventListener('message', hear); stop?.(); element.replaceChildren(); element.classList.remove('ov'); } };
 }
