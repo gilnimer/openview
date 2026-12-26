@@ -3,7 +3,7 @@ import { compile, type Compiled } from './compile.ts';
 import { startDatabase, type Database } from './database.ts';
 import { frameText } from './frame.ts';
 import { folderOf, resolve } from './paths.ts';
-import type { Files, Framework, Gap, Look, Reader, Rows, Source } from './types.ts';
+import type { Change, Files, Framework, Gap, Look, Reader, ReaderCall, Rows, Writer, Writes } from './types.ts';
 
 export type * from './types.ts';
 
@@ -12,6 +12,8 @@ export type EngineOptions = {
   frameworks: Framework[];
   /** what views may read files with */
   readers: Reader[];
+  /** what views may change files with. Without this, every view opens and none can change a file */
+  writers?: Writer[];
   /** the database, from this package's dist folder: worker.js, duckdb.wasm and json.wasm */
   assets: { worker: string; wasm: Uint8Array; json: Uint8Array };
   /** for a page whose policy lets only marked scripts run: the mark */
@@ -28,6 +30,9 @@ export type OpenOptions = {
   /** the view asked to open another view. Without this, the engine says that this software cannot */
   onOpen?(view: { file: string; values: Record<string, unknown> }): void;
   onState?(state: State): void;
+  /** what a person allowed before, as onAllow gave it. The engine asks before the first change of all else */
+  allowed?: string[];
+  onAllow?(what: string): void;
 };
 export type State = { is: 'opening' } | { is: 'drawn'; title: string; gaps: Gap[] } | { is: 'failed'; says: string };
 export type Opened = { look(l: Look): void; close(): void };
@@ -40,7 +45,8 @@ export async function startEngine(o: EngineOptions): Promise<Engine> {
 
 const CSS = `.ov{display:flex;flex-direction:column;min-height:0}.ov>iframe{flex:1;min-height:0;width:100%;border:0;display:block}
 .ov-says{font:13px/1.5 system-ui,sans-serif;padding:8px 14px;border-top:1px solid #d29922;background:color-mix(in srgb,#d29922 14%,transparent);color:inherit;margin:0;white-space:pre-wrap}
-.ov-says.bad{border-color:#cf222e;background:color-mix(in srgb,#cf222e 14%,transparent)}.ov-says summary{cursor:pointer}.ov-says ul{margin:4px 0 0;padding-left:18px}`;
+.ov-says.bad{border-color:#cf222e;background:color-mix(in srgb,#cf222e 14%,transparent)}.ov-says summary{cursor:pointer}.ov-says ul{margin:4px 0 0;padding-left:18px}
+.ov-ask{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center}.ov-ask span{flex:1 1 40ch}.ov-ask button{font:inherit;padding:3px 14px;border-radius:6px;border:1px solid currentColor;background:transparent;color:inherit;cursor:pointer}.ov-ask button:disabled{opacity:.5}`;
 
 function open(o: OpenOptions, engine: EngineOptions, database: Database): Opened {
   if (!document.getElementById('ov-css')) { const s = document.createElement('style'); s.id = 'ov-css'; s.textContent = CSS; document.head.append(s); }
@@ -50,6 +56,8 @@ function open(o: OpenOptions, engine: EngineOptions, database: Database): Opened
   let frame: HTMLIFrameElement | null = null, made: Compiled | null = null, turn = 0, title = '';
   let tables = new Map<string, Promise<Rows>>();
   let gaps = new Map<string, Gap>();
+  const allowed = new Set(o.allowed), refused = new Set<string>();
+  let ready = new Map<string, Promise<unknown>>(), asked = new Map<string, Promise<void>>();
 
   const notes = document.createElement('div');
   const say = (text: string, bad = false) => { const p = document.createElement('p'); p.className = bad ? 'ov-says bad' : 'ov-says'; p.textContent = text; notes.append(p); };
@@ -69,11 +77,11 @@ function open(o: OpenOptions, engine: EngineOptions, database: Database): Opened
     const mine = ++turn;
     o.onState?.({ is: 'opening' });
     try {
-      const c = await compile(file, files, engine.readers, engine.frameworks);
+      const c = await compile(file, files, engine.readers, engine.writers ?? [], engine.frameworks);
       if (mine !== turn) return;
       const own = c.views.get(file)!, missing = Object.entries(own.needs).filter(([k]) => values[k] == null);
       if (missing.length) throw new Error(`This view needs ${missing.map(([k, what]) => `${k}: ${what}`).join(', and ')}. Open it from a view that gives it.`);
-      made = c; title = own.title; tables = new Map(); gaps = new Map();
+      made = c; title = own.title; tables = new Map(); gaps = new Map(); ready = new Map(); asked = new Map();
       frame = document.createElement('iframe');
       frame.setAttribute('sandbox', 'allow-scripts');
       frame.title = title;
@@ -83,20 +91,65 @@ function open(o: OpenOptions, engine: EngineOptions, database: Database): Opened
     } catch (e: any) { if (mine === turn) { made = null; fail(e.message); } }
   }
 
-  /** The rows of one source of a view, read once until a file changes. */
-  function rowsOf(view: string, s: Source): Promise<Rows> {
+  /** The rows of one reader of a view, read once until a file changes. */
+  function rowsOf(view: string, s: ReaderCall): Promise<Rows> {
     const folder = folderOf(view), key = JSON.stringify([folder, s]);
     if (!tables.has(key)) tables.set(key, engine.readers.find(r => r.name === s.reader)!.read[s.call]({ files, path: written => resolve(folder, written) }, ...s.args)
       .then(r => { for (const g of r.gaps) gaps.set(g.file + g.says, g); showGaps(); return r; }));
     return tables.get(key)!;
   }
-  /** A question of a view, over the sources that this view names and no others. */
+  /** A question of a view, over what this view names in `readers` and nothing else. */
   async function answer(view: unknown, sql: string, given: Record<string, unknown>) {
     const named = made?.views.get(String(view));
     if (!named) throw new Error(`${view} is not a part of this view`);
     const over: Record<string, Rows> = {};
-    for (const [k, s] of Object.entries(named.sources)) over[k] = await rowsOf(String(view), s);
+    for (const [k, s] of Object.entries(named.readers)) over[k] = await rowsOf(String(view), s);
     return database.ask(sql, given, over);
+  }
+
+  /** One of the `writers` that a view names. `what` says which view, and what it can change. */
+  function writerOf(view: string, name: string): { what: string; writes: Writes } {
+    const c = made?.views.get(view)?.writers[name];
+    if (!c) throw new Error(`this view names no writer ${name}`);
+    const writer = engine.writers?.find(w => w.name === c.writer);
+    if (!writer) throw new Error(`This software cannot change files with ${c.writer}`);
+    const what = JSON.stringify([view, name, c]);
+    if (refused.has(what)) throw new Error(`You did not allow this view to change ${name}. Open the view again to answer again`);
+    return { what, writes: writer.write[c.call]({ path: written => resolve(folderOf(view), written) }, ...c.args) };
+  }
+  async function isReady(view: string, name: string) {
+    const { what, writes } = writerOf(view, name);
+    if (!ready.has(what)) ready.set(what, writes.ready());
+    await ready.get(what);
+  }
+  /** Asks the person, outside the frame, so that a view cannot answer for them. */
+  function allow(view: string, name: string, what: string): Promise<void> {
+    if (allowed.has(what)) return Promise.resolve();
+    if (!asked.has(what)) asked.set(what, new Promise((ok, no) => {
+      const own = made!.views.get(view)!, box = document.createElement('div'), text = document.createElement('span');
+      const button = (label: string, f: () => void) => { const b = document.createElement('button'); b.textContent = label; b.disabled = true; setTimeout(() => { b.disabled = false; }, 600); b.onclick = () => { box.remove(); asked.delete(what); f(); }; return b; };   // not at once: a click that was meant for the view must not land here
+      box.className = 'ov-says ov-ask'; box.setAttribute('role', 'alertdialog'); box.setAttribute('aria-label', 'May this view change files?');
+      text.textContent = `May the view “${own.title}” change ${name}? It can then change them at any time that it is open. View: ${view}. It writes with ${own.writers[name].writer}: ${own.writers[name].args.map(a => (typeof a === 'string' ? a : JSON.stringify(a))).join(', ')}`;
+      box.append(text, button('Allow', () => { allowed.add(what); o.onAllow?.(what); ok(); }), button('No', () => { refused.add(what); no(new Error(`You did not allow this view to change ${name}`)); }));
+      notes.append(box);
+    }));
+    return asked.get(what)!;
+  }
+  /** A change that a view asks for. The view gets the answer, and the engine shows a refusal: a view cannot hide it. */
+  async function mutate(view: string, name: string, at: unknown, change: Change) {
+    notes.querySelector('.ov-refused')?.remove();
+    try {
+      const { what, writes } = writerOf(view, name), fields = change && typeof change === 'object' ? Object.entries(change) : [];
+      if (typeof at !== 'string') throw new Error('a change names the file of a row');
+      if (!fields.length) throw new Error('a change names one field or more: { status: { from: …, to: … } }');
+      for (const [k, v] of fields) if (v?.from === undefined || v?.to === undefined) throw new Error(`${k} needs from, the value that the view showed, and to, the new one. An empty field is null`);
+      await allow(view, name, what);
+      await writes.mutate(at, change);
+    } catch (e: any) {
+      ready = new Map();   // the reason can be that it is not ready any more
+      say(`${name} did not change: ${e.message}`, true); notes.lastElementChild!.classList.add('ov-refused');
+      throw e;
+    }
   }
 
   const send = (m: Record<string, unknown>) => frame?.contentWindow?.postMessage({ openview: 1, ...m }, '*');
@@ -104,6 +157,10 @@ function open(o: OpenOptions, engine: EngineOptions, database: Database): Opened
     const m = e.data;
     if (!frame || e.source !== frame.contentWindow || m?.openview !== 1) return;
     if (m.is === 'question') answer(m.view, String(m.sql), m.values ?? {}).then(r => send({ is: 'rows', id: m.id, ...r }), x => send({ is: 'rows', id: m.id, failed: String(x.message ?? x) }));
+    else if (m.is === 'ready' || m.is === 'mutate') {
+      const from = frame, end = (failed?: string) => { if (frame === from) send({ is: 'done', id: m.id, failed }); };   // after a new drawing, nobody waits
+      (m.is === 'ready' ? isReady(String(m.view), String(m.writer)) : mutate(String(m.view), String(m.writer), m.file, m.change)).then(() => end(), x => end(String(x.message ?? x)));
+    }
     else if (m.is === 'open') {
       if (!made?.views.has(m.view)) say(`The view asked to open ${m.view}, and it does not import that view.`, true);
       else if (!o.onOpen) say('This software cannot open another view from here.');

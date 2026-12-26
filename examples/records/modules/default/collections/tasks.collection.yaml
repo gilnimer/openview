@@ -1,0 +1,12 @@
+name: tasks
+record_title: '{{ title }}'
+description: One thing that must be done for the office move.
+ids:
+  from: '{{ title | slug }}'
+  pattern: ^[a-z0-9-]+$
+fields:
+  title: { type: string, required: true, description: What must be done. }
+  status: { type: string, default: to-do, enum: [to-do, doing, done], description: How far it is. }
+  owner: { type: people, description: Who does it. }
+  due: { type: date, description: The last day for it. }
+  body: { type: markdown, body: true, description: The details. }

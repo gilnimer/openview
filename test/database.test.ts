@@ -10,7 +10,7 @@ import { withDatabase } from './in-page.ts';
 const CHROME = process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 let browser: Browser, server: { url: string; close(): void }, page: Page;
 before(async () => {
-  server = await serve(path.join(import.meta.dirname, '../examples/tasks'));
+  server = await serve(path.join(import.meta.dirname, '../examples/records'));
   browser = await puppeteer.launch({ executablePath: CHROME, headless: true });
   page = await browser.newPage(); await page.goto(server.url); await withDatabase(page);
   await ask('SELECT * FROM secret', { secret: rows([{ name: 'word', type: 'text' }], [{ word: 'hidden' }]) });   // another view was here first
@@ -38,4 +38,4 @@ for (const [name, sql] of [
   ['a name used outside its WITH', 'SELECT * FROM (WITH t1 AS (SELECT 1 AS a) SELECT * FROM t1) x, t1'], ['a WITH that reads its own name', 'WITH t1 AS (SELECT * FROM t1) SELECT * FROM t1'],
   ['a table named in text', "SELECT * FROM query_table('t1')"], ['a question in text', "SELECT * FROM query('SELECT * FROM t1')"], ['a file', "SELECT * FROM 'a.csv'"], ['a file by a function', "SELECT * FROM read_text('/etc/hosts')"],
   ['the end of the brackets', 'SELECT 1 AS a) x, t1 --'], ['a table inside a condition', 'SELECT 1 AS a WHERE EXISTS (SELECT 1 FROM t1)'], ['two statements', 'SELECT 1 AS a; SELECT 2 AS b'], ['a change', 'DROP TABLE t1'], ['a change after WITH', 'WITH a AS (SELECT 1) DELETE FROM t1'],
-]) test(`refused: ${name}`, () => assert.rejects(ask(sql), /has no source|cannot read|one SELECT|[Ss]yntax error/));
+]) test(`refused: ${name}`, () => assert.rejects(ask(sql), /names no reader|cannot read|one SELECT|[Ss]yntax error/));

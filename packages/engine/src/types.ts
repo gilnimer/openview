@@ -27,8 +27,22 @@ export type ReaderContext = {
 };
 /** A reader: the functions a view may import from the package `name`, and what each one gives. */
 export type Reader = { name: string; read: Record<string, (context: ReaderContext, ...args: any[]) => Promise<Rows>> };
-/** A call of a reader's function, as a view writes it in its sources. */
-export type Source = { reader: string; call: string; args: unknown[] };
+/** A call of a reader's function, as a view writes it in its `readers`. */
+export type ReaderCall = { reader: string; call: string; args: unknown[] };
+
+/** New values for one file: for each field, what the view showed and what it must be. null is an empty field. */
+export type Change = Record<string, { from: unknown; to: unknown }>;
+/** What a writer's function gives. Both calls reject with one sentence for a person when they cannot. */
+export type Writes = {
+  /** can it write here, now? It changes nothing */
+  ready(): Promise<unknown>;
+  /** writes the whole change, or nothing. It must refuse when a field is not `from` any more */
+  mutate(file: string, change: Change): Promise<unknown>;
+};
+/** A writer: the functions a view may import from the package `name`, and how each one writes. */
+export type Writer = { name: string; write: Record<string, (context: Pick<ReaderContext, 'path'>, ...args: any[]) => Writes> };
+/** A call of a writer's function, as a view writes it in its `writers`. */
+export type WriterCall = { writer: string; call: string; args: unknown[] };
 
 /** How the place looks, so that a view fits in it. A view uses its own value for each one that is not given. */
 export type Look = { scheme?: 'light' | 'dark'; text?: string; quiet?: string; back?: string; raised?: string; line?: string; accent?: string; good?: string; warn?: string; bad?: string; font?: string; 'font-fixed'?: string };

@@ -1,0 +1,13 @@
+name: people
+singular: person
+record_title: '{{ name }}'
+description: A person who works on the office move.
+storage: { path: data/people, format: md, suffix: person }
+ids:
+  from: '{{ name | slug }}'
+  pattern: ^[a-z0-9-]+$
+fields:
+  name: { type: string, required: true, description: The full name. }
+  role: { type: string, description: What they do in the office. }
+  tasks: { type: tasks, many: true, mirror_of: owner, description: Their tasks. dreamteamer writes this field. }
+  body: { type: markdown, body: true, description: Notes. }

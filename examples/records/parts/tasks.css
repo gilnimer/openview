@@ -1,0 +1,4 @@
+table { border-collapse: collapse; }
+th, td { text-align: left; padding: 8px 20px 8px 0; border-bottom: 1px solid var(--ov-line); }
+th { color: var(--ov-quiet); font-weight: 400; }
+select { font: inherit; color: inherit; background: var(--ov-back); border: 1px solid var(--ov-line); border-radius: 6px; padding: 4px 8px; }

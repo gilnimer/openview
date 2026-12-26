@@ -1,0 +1,10 @@
+{
+  "name": "@openview/dreamteamer",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Writer: changes the fields of records in a dreamteamer project, with the library of that project.",
+  "license": "MIT",
+  "type": "module",
+  "exports": { ".": "./src/index.ts", "./writer": "./src/writer.ts", "./messages": "./src/messages.ts", "./start": "./src/start.ts", "./setup": "./src/setup.ts", "./answer": "./src/answer.ts" },
+  "bin": { "openview-dreamteamer": "./dist/openview-dreamteamer.mjs" }
+}

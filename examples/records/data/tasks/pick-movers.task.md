@@ -1,7 +1,7 @@
 ---
 title: Choose a moving company
 status: done
-owner: dana
+owner: people/dana
 due: 2026-12-10
 ---
 

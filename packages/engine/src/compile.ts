@@ -1,20 +1,25 @@
-// A view and everything it imports, as one script for the closed frame. A view imports files, its framework and
-// readers. Nothing else is there, and nothing is fetched.
+// A view and everything it imports, as one script for the closed frame. A view imports files, its framework,
+// readers and writers. Nothing else is there, and nothing is fetched.
 import { parse } from 'acorn';
 import { transform } from 'sucrase';
 import { readDeclaration, type Declaration } from './declare.ts';
 import { folderOf, resolve } from './paths.ts';
-import type { Files, Framework, Reader } from './types.ts';
+import type { Files, Framework, Reader, Writer } from './types.ts';
 
 export type Compiled = { framework: Framework; script: string; /** each view in it, the opened one first */ views: Map<string, Declaration>; /** every file it is made of */ files: Set<string> };
 export const isView = (file: string) => /\.view\.[jt]sx?$/.test(file);
 const ENDINGS = ['', '.tsx', '.ts', '.jsx', '.js'];
 
-export async function compile(entry: string, files: Files, readers: Reader[], frameworks: Framework[]): Promise<Compiled> {
+export async function compile(entry: string, files: Files, readers: Reader[], writers: Writer[], frameworks: Framework[]): Promise<Compiled> {
   if (!isView(entry)) throw new Error(`${entry} is not a view: the name of a view file ends with .view.tsx`);
   const modules: Record<string, { code: string; imports: Record<string, string> }> = {};
   const texts = new Map<string, string>(), views = new Map<string, Declaration>();
   let framework: Framework | undefined;
+  // in the frame, a function of a reader or a writer only says what was asked. The reader and the writer stay outside
+  const outside = new Map<string, Map<string, string>>();
+  const stub = (name: string, kind: 'reader' | 'writer', calls: string[]) => { if (!outside.has(name)) outside.set(name, new Map()); for (const c of calls) outside.get(name)!.set(c, kind); };
+  for (const r of readers) stub(r.name, 'reader', Object.keys(r.read));
+  for (const w of writers) stub(w.name, 'writer', Object.keys(w.write));
 
   const find = async (from: string, written: string): Promise<string> => {
     const base = resolve(folderOf(from), written);
@@ -37,11 +42,17 @@ export async function compile(entry: string, files: Files, readers: Reader[], fr
       code = transform(text, { transforms: ['typescript', 'jsx', 'imports'], jsxRuntime: 'automatic', jsxImportSource: framework?.jsx, production: true, filePath: file }).code;
       asked = requires(parse(code, { ecmaVersion: 'latest' }));
     } catch (e: any) { throw new Error(e.message.includes(file) ? e.message : `${file}: ${e.message}`); }
+    if (isView(file)) {
+      if (!framework) throw new Error(`${file} imports none of: ${frameworks.map(f => f.name).join(', ')}`);
+      const view = readDeclaration(file, text, readers, writers, framework);
+      views.set(file, view);
+      for (const w of Object.values(view.writers)) stub(w.writer, 'writer', [w.call]);
+    }
     const made = (modules[file] = { code, imports: {} as Record<string, string> });
     for (const to of asked) {
       if (/^\.{0,2}\//.test(to)) { const at = await find(file, to); made.imports[to] = at; await add(at); }
-      else if (framework?.modules.includes(to) || readers.some(r => r.name === to)) made.imports[to] = to;
-      else throw new Error(`${file} imports ${to}, and this software does not have it. It has: ${[...frameworks.flatMap(f => f.modules), ...readers.map(r => r.name)].join(', ')}`);
+      else if (framework?.modules.includes(to) || outside.has(to)) made.imports[to] = to;
+      else throw new Error(`${file} imports ${to}, and this software does not have it. It has: ${[...frameworks.flatMap(f => f.modules), ...readers.map(r => r.name), ...writers.map(w => w.name)].join(', ')}`);
     }
   };
 
@@ -49,13 +60,9 @@ export async function compile(entry: string, files: Files, readers: Reader[], fr
   if (text == null) throw new Error(`There is no file ${entry}`);
   texts.set(entry, text);
   await add(entry);
-  if (!framework) throw new Error(`${entry} imports none of: ${frameworks.map(f => f.name).join(', ')}`);
-  for (const file of [entry, ...Object.keys(modules).filter(f => f !== entry && isView(f))]) views.set(file, readDeclaration(file, texts.get(file)!, readers, framework));
-
-  // in the frame, a reader's function only says what was asked. The reader itself stays outside
-  const outside = readers.map(r => `${JSON.stringify(r.name)}: { ${Object.keys(r.read).map(c => `${c}: (...args) => ({ reader: ${JSON.stringify(r.name)}, call: ${JSON.stringify(c)}, args })`).join(', ')} }`).join(',\n');
+  const stubs = [...outside].map(([name, calls]) => `${JSON.stringify(name)}: { ${[...calls].map(([c, kind]) => `${JSON.stringify(c)}: (...args) => ({ ${kind}: ${JSON.stringify(name)}, call: ${JSON.stringify(c)}, args })`).join(', ')} }`).join(',\n');
   const inside = Object.entries(modules).map(([file, m]) => `${JSON.stringify(file)}: [${JSON.stringify(m.imports)}, function (require, module, exports) {${m.code}\n}]`).join(',\n');
-  return { framework, views, files: new Set(Object.keys(modules)), script: `openview.readers = {${outside}};\nopenview.files = {${inside}};` };
+  return { framework: framework!, views, files: new Set(Object.keys(modules)), script: `openview.outside = {${stubs}};\nopenview.files = {${inside}};` };
 }
 
 /** The names a compiled file asks for, from its tree. */

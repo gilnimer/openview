@@ -7,15 +7,17 @@ import path from 'node:path';
 import test, { after, before } from 'node:test';
 import { pathToFileURL } from 'node:url';
 import puppeteer, { type Browser, type Page } from 'puppeteer-core';
-import { ROOT, drawing, example, sameBoard, text, until } from './example.ts';
+import { setup } from '../../packages/dreamteamer/src/setup.ts';
+import { ROOT, changes, drawing, example, sameBoard, text, until } from './example.ts';
 
 const cache = path.join(os.homedir(), 'Library/Caches/ms-playwright');
 const CHROMIUM = process.env.CHROMIUM ?? fs.readdirSync(cache).filter(d => /^chromium-\d+$/.test(d)).sort().reverse().map(d => path.join(cache, d, 'chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing')).find(f => fs.existsSync(f))!;
-const { tasks, folder, put, remove } = example(), ext = path.join(ROOT, 'apps/chrome/dist');
+const { r, tasks, folder, put, remove } = example(), ext = path.join(ROOT, 'apps/chrome/dist');
+const data = path.join(folder, 'browser');
 let browser: Browser;
 const web: string[] = [];
 before(async () => {
-  browser = await puppeteer.launch({ executablePath: CHROMIUM, headless: true, args: ['--no-first-run', `--disable-extensions-except=${ext}`, `--load-extension=${ext}`] });
+  browser = await puppeteer.launch({ executablePath: CHROMIUM, headless: true, userDataDir: data, args: ['--no-first-run', `--disable-extensions-except=${ext}`, `--load-extension=${ext}`] });
   const first = await browser.waitForTarget(t => t.url().endsWith('/options.html'), { timeout: 10_000 });   // it opens after an install and takes the front
   const options = (await first.page())!;
   await until('the options page', () => options.$eval('#files', e => e.textContent!.startsWith('Ready')));
@@ -40,7 +42,7 @@ test('it asks for the folder, draws the board, opens a task, and goes back', asy
   await sameBoard(f);
   await until('the title', async () => (await p.title()) === 'Office move');
   if (process.env.SHOTS) await p.screenshot({ path: path.join(process.env.SHOTS, 'chrome.png') });
-  await f.select('select', '/' + path.join(tasks, 'data/people/omar.md').slice(1));
+  await f.select('select', '/' + path.join(tasks, 'data/people/omar.person.md').slice(1));
   await until('the filter', async () => (await f.$$('.board button')).length === 2);
   await f.click('.board button');
   assert.match(await text(await drawing(() => p.frames(), 'to-do · omar ·')), /to-do · omar · 2027-01-12/);
@@ -51,7 +53,7 @@ test('it asks for the folder, draws the board, opens a task, and goes back', asy
 test('a changed file is drawn again, and so is a changed view', async () => {
   const p = await open('views/board.view.tsx');
   await drawing(() => p.frames(), 'done 2');
-  put('data/tasks/plant-tree.md', t => t.replace('to-do', 'done'));
+  put('data/tasks/plant-tree.task.md', t => t.replace('to-do', 'done'));
   await drawing(() => p.frames(), 'done 3');
   put('views/board.view.tsx', t => t.replace('<h1>Office move</h1>', '<h1>Changed</h1>'));
   await drawing(() => p.frames(), 'Changed');
@@ -66,4 +68,16 @@ test('the code is one click away', async () => {
   await drawing(() => p.frames(), 'done');
   await v.click('#code');
   assert.ok(await until('the code', () => p.evaluate(() => document.querySelector('iframe')!.style.display === 'none' && document.body.innerText.includes('defineView'))));
+});
+test('without its setup, the writer says so and the view still draws', async () => {
+  const p = await open('views/tasks.view.tsx'), f = await drawing(() => p.frames(), 'Buy a tree');
+  await until('the reason', async () => /Chrome could not start the dreamteamer writer: .*see “Change records” in the README/.test(await text(f)));
+});
+test('a view changes a record after a person allows it', async () => {
+  setup('chrome', [r.root], path.join(ROOT, 'packages/dreamteamer/dist/openview-dreamteamer.mjs'), path.join(folder, 'home'), data);
+  let p: Page;
+  const board = await open('views/board.view.tsx');
+  await drawing(() => board.frames(), 'done');
+  await changes(r, async () => { await p?.close(); p = await open('views/tasks.view.tsx'); return () => p.frames(); }, async () => { await board.bringToFront(); await drawing(() => board.frames(), 'doing 3 Order'); await p.bringToFront(); }, async () => { if (process.env.SHOTS) await p.screenshot({ path: path.join(process.env.SHOTS, 'chrome-ask.png') }); });
+  assert.deepEqual(web, []);
 });

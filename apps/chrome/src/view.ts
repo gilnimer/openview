@@ -1,6 +1,7 @@
 // The page of the extension: it reads the files, and gives them to the closed page that has the engine.
 import { servePane } from '@openview/pane/outside';
-import { allow, folderFor } from './allowed.ts';
+import { HOST, type Answer, type Message } from '@openview/dreamteamer/messages';
+import { allow, allowWrite, folderFor, writes } from './allowed.ts';
 import { filesOf } from './files.ts';
 
 const q = new URLSearchParams(location.search), file = q.get('file')!, values = JSON.parse(q.get('values')!);
@@ -20,12 +21,25 @@ function ask() {
     ...choices().map(d => { const b = document.createElement('button'); b.textContent = d; b.onclick = async () => { await allow(file, d); location.reload(); }; return b; }));
   $('view').hidden = true; $('ask').hidden = false; document.body.dataset.state = 'asking';
 }
+/** A change of a record. Chrome starts the command of the dreamteamer writer for it, and the command then ends. */
+async function writeRecord(m: Message, root: string) {
+  if (m.folder !== root && !m.folder.startsWith(root + '/')) throw new Error(`${m.folder} is outside ${root}, the folder of this view`);
+  // the files of an unpacked extension are read again at once, but its manifest is not
+  if (!chrome.runtime.sendNativeMessage) throw new Error('Chrome has an older Open View, which only reads. Go to chrome://extensions, remove Open View, and load it again');
+  let a: Answer;
+  try { a = await chrome.runtime.sendNativeMessage(HOST, m); }
+  catch (e: any) { throw new Error(`Chrome could not start the dreamteamer writer: ${e.message} It needs a setup, one time: see “Change records” in the README of Open View`); }
+  if ('says' in a) throw new Error(a.says);
+}
 async function show(root: string) {
+  const files = filesOf(root), may = await writes();
   const inside = document.createElement('iframe');
   const [worker, wasm, json] = await Promise.all([fetch('worker.js').then(r => r.text()), bytes('duckdb.wasm'), bytes('json.wasm')]);
   servePane({
     port: { send: m => inside.contentWindow!.postMessage(m, '*'), hear: f => addEventListener('message', e => { if (e.source === inside.contentWindow) f(e.data); }) },
-    file, values, files: filesOf(root), assets: { worker, wasm, json },
+    file, values, files, assets: { worker, wasm, json },
+    allowed: () => may, onAllow: what => { may.push(what); allowWrite(what); },
+    writers: { '@openview/dreamteamer': async m => { await writeRecord(m, root); if (m.is === 'mutate') files.lookNow(); } },
     onOpen: v => tell({ openview: 'go', ...v }),
     onState: s => { document.body.dataset.state = s.is; if (s.is === 'drawn') tell({ openview: 'title', title: s.title }); },
   });

@@ -4,13 +4,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import * as vscode from 'vscode';
+import { start } from '@openview/dreamteamer/start';
 import { servePane } from '@openview/pane/outside';
+import type { Message } from '@openview/dreamteamer/messages';
 import type { Files } from '@openview/engine';
 
-const VIEW = 'openview.view';
+const VIEW = 'openview.view', ALLOWED = 'openview.allowed';
 
 export function activate(context: vscode.ExtensionContext) {
-  const dist = vscode.Uri.joinPath(context.extensionUri, 'dist');
   const beside = (to: string) => (uri?: vscode.Uri) => {
     const at = uri ?? (vscode.window.tabGroups.activeTabGroup.activeTab?.input as { uri?: vscode.Uri } | undefined)?.uri;
     if (at) return vscode.commands.executeCommand('vscode.openWith', at, to, vscode.ViewColumn.Beside);
@@ -18,14 +19,16 @@ export function activate(context: vscode.ExtensionContext) {
   context.subscriptions.push(
     vscode.window.registerCustomEditorProvider(VIEW, {
       openCustomDocument: uri => ({ uri, dispose() {} }),
-      resolveCustomEditor: (doc, panel) => draw(dist, doc.uri, {}, panel),
+      resolveCustomEditor: (doc, panel) => draw(context, doc.uri, {}, panel),
     }, { webviewOptions: { retainContextWhenHidden: true }, supportsMultipleEditorsPerDocument: true }),
     vscode.commands.registerCommand('openview.code', beside('default')),
     vscode.commands.registerCommand('openview.show', beside(VIEW)),
+    vscode.commands.registerCommand('openview.forget', async () => { await context.workspaceState.update(ALLOWED, undefined); vscode.window.showInformationMessage('Each view that you open from now on asks again before it changes files.'); }),
   );
 }
 
-function draw(dist: vscode.Uri, uri: vscode.Uri, values: Record<string, unknown>, panel: vscode.WebviewPanel) {
+function draw(context: vscode.ExtensionContext, uri: vscode.Uri, values: Record<string, unknown>, panel: vscode.WebviewPanel) {
+  const dist = vscode.Uri.joinPath(context.extensionUri, 'dist'), allowed = () => context.workspaceState.get<string[]>(ALLOWED, []);
   const web = panel.webview, nonce = crypto.randomBytes(16).toString('base64'), at = (f: string) => web.asWebviewUri(vscode.Uri.joinPath(dist, f));
   web.options = { enableScripts: true, localResourceRoots: [dist] };
   const folder = vscode.workspace.getWorkspaceFolder(uri);
@@ -34,11 +37,13 @@ function draw(dist: vscode.Uri, uri: vscode.Uri, values: Record<string, unknown>
   const pane = servePane({
     port: { send: m => { web.postMessage(m); }, hear: f => { web.onDidReceiveMessage(f); } },
     file: uri.path, values, files: filesOf(folder),
+    allowed, onAllow: what => { context.workspaceState.update(ALLOWED, [...new Set([...allowed(), what])]); },
+    writers: { '@openview/dreamteamer': m => writeRecord(m, folder, vscode.Uri.joinPath(dist, 'openview-dreamteamer.mjs').fsPath) },
     // a view with no values is its file; one with values is that file for one thing, in a tab of its own
     onOpen: v => {
       const to = uri.with({ path: v.file });
       if (!Object.keys(v.values).length) return void vscode.commands.executeCommand('vscode.openWith', to, VIEW, panel.viewColumn);
-      draw(dist, to, v.values, vscode.window.createWebviewPanel(VIEW + '.given', path.posix.basename(v.file), panel.viewColumn ?? vscode.ViewColumn.Active, { retainContextWhenHidden: true }));
+      draw(context, to, v.values, vscode.window.createWebviewPanel(VIEW + '.given', path.posix.basename(v.file), panel.viewColumn ?? vscode.ViewColumn.Active, { retainContextWhenHidden: true }));
     },
     onState: s => { if (s.is === 'drawn' && panel.viewType !== VIEW) panel.title = s.title; },
   });
@@ -47,6 +52,13 @@ function draw(dist: vscode.Uri, uri: vscode.Uri, values: Record<string, unknown>
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'nonce-${nonce}' 'wasm-unsafe-eval'; worker-src blob:; connect-src blob: ${web.cspSource}; style-src 'unsafe-inline'; img-src data: blob:; font-src data:">
 <style>html,body{height:100%;margin:0;padding:0}#view{height:100%}</style></head>
 <body data-nonce="${nonce}" data-worker="${at('worker.js')}" data-wasm="${at('duckdb.wasm')}" data-json="${at('json.wasm')}"><div id="view"></div><script nonce="${nonce}" src="${at('inside.js')}"></script></body></html>`;
+}
+
+/** A change of a record. The command of the dreamteamer writer does it, in the Node that VS Code brings, and then ends. */
+async function writeRecord(m: Message, folder: vscode.WorkspaceFolder, command: string) {
+  if (folder.uri.scheme !== 'file') throw new Error('the dreamteamer writer works only on folders of this computer');
+  if (m.is === 'mutate' && vscode.workspace.textDocuments.some(d => d.isDirty && d.uri.path === m.file)) throw new Error('the file is open in the editor with changes that are not saved. Save it or undo them first');
+  await start(m, { node: process.execPath, command, folders: [folder.uri.fsPath], env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' } });
 }
 
 /** The files of one workspace folder, and nothing outside it. */

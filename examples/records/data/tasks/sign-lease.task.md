@@ -1,7 +1,7 @@
 ---
 title: Sign the lease
 status: done
-owner: lea
+owner: people/lea
 due: 2026-11-30
 ---
 

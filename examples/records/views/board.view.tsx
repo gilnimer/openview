@@ -7,9 +7,9 @@ import Task from './task.view';
 
 export default defineView({
   title: 'Office move',
-  sources: {
-    tasks: markdown('../data/tasks'),
-    people: markdown('../data/people'),
+  readers: {
+    tasks: markdown('../data/tasks', { ending: '.task.md' }),
+    people: markdown('../data/people', { ending: '.person.md' }),
   },
 }, function OfficeMove() {
   const [person, setPerson] = useState('');
@@ -17,7 +17,7 @@ export default defineView({
   const tasks = useQuery(sql`
     SELECT t.file, t.title, t.status, t.due, p.name AS owner,
            t.status <> 'done' AND t.due < ${today()}::DATE AS late
-    FROM tasks t LEFT JOIN people p ON p.file LIKE '%/' || t.owner || '.md'
+    FROM tasks t LEFT JOIN people p ON p.file LIKE '%/' || t.owner || '.person.md'
     WHERE ${person} = '' OR p.file = ${person}
     ORDER BY t.due NULLS LAST`);
   return <main className="page">

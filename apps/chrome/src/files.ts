@@ -44,19 +44,21 @@ async function walk(top: string): Promise<Map<string, string> | null> {
   return out;
 }
 
-export function filesOf(root: string): Files {
+export function filesOf(root: string): Files & { /** looks for changes at once, not at the next turn */ lookNow(): void } {
+  let hurry = () => {};
   const inside = (p: string) => { if (p !== root && !p.startsWith(root + '/')) throw new Error(`${p} is outside ${root}, the folder that this view may read`); };
   const text = async (p: string) => { try { const r = await fetch(url(p), { cache: 'no-store' }); return r.status === 200 ? await r.text() : null; } catch { return null; } };
   // what the view has seen, to find what changed since
   const seen = new Map<string, string | null>(), lists = new Map<string, Map<string, string> | null>();
   return {
+    lookNow: () => hurry(),
     async read(p) { inside(p); const t = await text(p); seen.set(p, t); return t; },
     async list(p) { inside(p); const l = await walk(p); lists.set(p, l); return l && [...l.keys()]; },
     watch(changed) {
       let on = true;
       (async () => {
         while (on) {
-          await new Promise(r => setTimeout(r, EVERY));
+          await new Promise<void>(r => { hurry = r; setTimeout(r, EVERY); });
           if (document.hidden) continue;
           const paths = new Set<string>();
           for (const [p, old] of [...lists]) {

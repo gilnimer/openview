@@ -1,4 +1,5 @@
 // Builds what a browser loads (the database, the React frame, the example page), and the extensions for VS Code and Chrome.
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
@@ -6,8 +7,8 @@ import * as esbuild from 'esbuild';
 
 const at = (...p) => path.join(import.meta.dirname, ...p);
 const common = { bundle: true, minify: true, target: 'es2022', platform: 'browser', legalComments: 'none', logLevel: 'error' };
-const engine = at('packages/engine/dist'), react = at('packages/react/dist'), page = at('apps/page/dist'), vscode = at('apps/vscode/dist'), chrome = at('apps/chrome/dist');
-for (const d of [engine, react, page, vscode, chrome]) fs.mkdirSync(d, { recursive: true });
+const engine = at('packages/engine/dist'), react = at('packages/react/dist'), page = at('apps/page/dist'), vscode = at('apps/vscode/dist'), chrome = at('apps/chrome/dist'), dreamteamer = at('packages/dreamteamer/dist');
+for (const d of [engine, react, page, vscode, chrome, dreamteamer]) fs.mkdirSync(d, { recursive: true });
 
 const duck = path.dirname(createRequire(at('packages/engine/package.json')).resolve('@duckdb/duckdb-wasm'));
 fs.copyFileSync(path.join(duck, 'duckdb-base.wasm'), path.join(engine, 'duckdb.wasm'));
@@ -24,11 +25,16 @@ await Promise.all([
   app('apps/page/src', ['page'], page),
   app('apps/vscode/src', ['inside'], vscode, { format: 'iife' }),
   app('apps/vscode/src', ['extension'], vscode, { platform: 'node', format: 'cjs', external: ['vscode'], outExtension: { '.js': '.cjs' } }),
+  esbuild.build({ ...common, entryPoints: [at('packages/dreamteamer/src/cli.ts')], platform: 'node', format: 'esm', outfile: path.join(dreamteamer, 'openview-dreamteamer.mjs'), banner: { js: '#!/usr/bin/env node' } }),
   // classic scripts: a closed page of an extension has no address, so it cannot load a module
   app('apps/chrome/src', ['content', 'background', 'inside'], chrome, { format: 'iife' }),
   app('apps/chrome/src', ['view', 'options'], chrome),
 ]);
 for (const to of [page, vscode, chrome]) for (const f of ['worker.js', 'duckdb.wasm', 'json.wasm']) fs.copyFileSync(path.join(engine, f), path.join(to, f));
+fs.copyFileSync(path.join(dreamteamer, 'openview-dreamteamer.mjs'), path.join(vscode, 'openview-dreamteamer.mjs'));
 fs.copyFileSync(at('apps/page/src/index.html'), path.join(page, 'index.html'));
 for (const f of ['manifest.json', 'view.html', 'inside.html', 'options.html']) fs.copyFileSync(at('apps/chrome/src', f), path.join(chrome, f));
 for (const to of [vscode, chrome]) fs.copyFileSync(at('LICENSE'), path.join(to, 'LICENSE'));
+
+// the example with records is a dreamteamer project: dreamteamer makes its .dreamteamer folder, which git does not keep
+execFileSync(process.execPath, [createRequire(import.meta.filename).resolve('dreamteamer/records').replace(/dist[^]*$/, 'bin/dreamteamer.js'), 'compile'], { cwd: at('examples/records'), stdio: ['ignore', 'ignore', 'inherit'] });

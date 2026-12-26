@@ -9,7 +9,7 @@ const LOADER = `{
   for (const k of ['RTCPeerConnection', 'webkitRTCPeerConnection', 'RTCDataChannel']) delete globalThis[k];
   const done = new Map();
   globalThis.openview = {
-    modules: {}, readers: {}, files: {}, onView() {},
+    modules: {}, outside: {}, files: {}, onView() {},
     style(css) { const s = document.createElement('style'); s.textContent = css; document.head.append(s); },
     look(look) {
       const r = document.documentElement.style;
@@ -20,7 +20,7 @@ const LOADER = `{
       if (done.has(file)) return done.get(file).exports;
       const [imports, run] = openview.files[file], module = { exports: {} };
       done.set(file, module);
-      run(name => { const to = imports[name]; return openview.modules[to] ?? openview.readers[to] ?? openview.load(to); }, module, module.exports);
+      run(name => { const to = imports[name]; return openview.modules[to] ?? openview.outside[to] ?? openview.load(to); }, module, module.exports);
       if (/\\.view\\.[jt]sx?$/.test(file)) openview.onView(module.exports.default, file);
       return module.exports;
     },

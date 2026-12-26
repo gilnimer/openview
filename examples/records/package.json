@@ -1,0 +1,3 @@
+{ "name": "example-records", "version": "0.0.0", "private": true, "type": "module",
+  "dreamteamer": { "data_path": "data", "harnesses": [], "gitignore_runtime_folder": true, "workspace_module": "default", "disable": [] },
+  "dependencies": { "@openview/react": "*", "@openview/markdown": "*", "@openview/dreamteamer": "*", "dreamteamer": "0.58.1" } }

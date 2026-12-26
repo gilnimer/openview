@@ -15,13 +15,14 @@
     "customEditors": [{ "viewType": "openview.view", "displayName": "Open View", "priority": "option", "selector": [{ "filenamePattern": "*.view.tsx" }] }],
     "commands": [
       { "command": "openview.code", "title": "Open View: Show the code beside", "icon": "$(go-to-file)" },
-      { "command": "openview.show", "title": "Open View: Show the view beside", "icon": "$(open-preview)" }
+      { "command": "openview.show", "title": "Open View: Show the view beside", "icon": "$(open-preview)" },
+      { "command": "openview.forget", "title": "Open View: Forget which views may change files" }
     ],
     "menus": { "editor/title": [
       { "command": "openview.code", "when": "activeCustomEditorId == openview.view", "group": "navigation" },
       { "command": "openview.show", "when": "resourceFilename =~ /\\.view\\.tsx$/ && !activeCustomEditorId", "group": "navigation" }
     ] }
   },
-  "scripts": { "package": "vsce package --no-dependencies -o dist/openview.vsix" },
+  "scripts": { "package": "rm -f dist/openview.vsix && vsce package --no-dependencies -o dist/openview.vsix" },
   "devDependencies": { "@types/vscode": "^1.95.0", "@vscode/vsce": "^3.0.0" }
 }

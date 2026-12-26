@@ -1,7 +1,7 @@
 ---
 title: Set up the network
 status: doing
-owner: omar
+owner: people/omar
 due: 2027-01-08
 ---
 

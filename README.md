@@ -30,19 +30,46 @@ npm run package                                                # builds both ext
 code --install-extension apps/vscode/dist/openview.vsix
 ```
 
-- **VS Code:** open this folder and click [`examples/tasks/views/board.view.tsx`](examples/tasks/views/board.view.tsx). For your own folders, right-click a `.view.tsx` file, then *Open With… → Open View*.
+- **VS Code:** open this folder and click [`examples/records/views/board.view.tsx`](examples/records/views/board.view.tsx). For your own folders, right-click a `.view.tsx` file, then *Open With… → Open View*.
 - **Chrome:** go to `chrome://extensions`, turn on *Developer mode*, and load `apps/chrome/dist` with *Load unpacked*. In the details of the extension, turn on *Allow access to file URLs*. Then drag the same file into Chrome. It asks which folder the view may read.
 
 `npm run test:apps` does this in both programs. It needs VS Code, and Chromium from Playwright.
 
-[The example](examples/tasks) is a folder of tasks, and [a view](examples/tasks/views/board.view.tsx) that draws them.
+## Change records
+
+A view that names a writer can change files. [The table of the example](examples/records/views/tasks.view.tsx) changes who does a task and how far it is:
+
+```tsx
+readers: { tasks: markdown('../data/tasks', { ending: '.task.md' }) },
+writers: { tasks: dreamteamer('../data/tasks') },
+```
+```tsx
+const change = useWriter('tasks');
+change.mutate(task.file, { status: { from: 'to-do', to: 'doing' } });
+```
+
+Before the first change, Open View asks if this view may change `tasks`. The writer then starts a small command. It makes the change with the project's own dreamteamer, and ends. Nothing stays running. It changes fields of records that exist; it makes no new record and removes none.
+
+- **VS Code:** nothing to set up. It can change only the folder that you opened.
+- **Chrome:** Chrome starts a command only after a setup. Do this one time, and name the folders that may change:
+
+  ```sh
+  node packages/dreamteamer/dist/openview-dreamteamer.mjs setup chrome examples/records
+  ```
+
+  It prints the two files that it wrote. Run it again to name other folders, or when you move this folder or change your Node. `remove chrome` takes it back.
+
+The command runs the dreamteamer that is installed in the project, so name only projects that you trust. It does not work on Windows yet.
+
+[The example](examples/records) is an office move: its tasks, [a board](examples/records/views/board.view.tsx) that draws them, and [a table](examples/records/views/tasks.view.tsx) that can also change them. Open both, and a change in the table moves the card on the board.
 
 | folder | what it is |
 |---|---|
 | [`packages/engine`](packages/engine) | Shows a view. Any software can put it inside. |
 | [`packages/react`](packages/react) | What you import to write a view. |
 | [`packages/markdown`](packages/markdown) | Reader for folders of Markdown files. |
+| [`packages/dreamteamer`](packages/dreamteamer) | Writer for the records of a [dreamteamer](https://www.npmjs.com/package/dreamteamer) project. |
 | [`packages/pane`](packages/pane) | Puts the engine in a closed page, for software that has the files outside it. |
 | [`apps/page`](apps/page) | A plain web page with [the engine inside](apps/page/src/page.ts). |
 | [`apps/vscode`](apps/vscode) | The VS Code extension. |
-| [`apps/chrome`](apps/chrome) | The Chrome extension. It only reads. |
+| [`apps/chrome`](apps/chrome) | The Chrome extension. |

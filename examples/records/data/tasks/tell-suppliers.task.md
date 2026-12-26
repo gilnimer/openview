@@ -1,7 +1,7 @@
 ---
 title: Tell the suppliers the new address
 status: to-do
-owner: lea
+owner: people/lea
 due: 2027-01-05
 ---
 

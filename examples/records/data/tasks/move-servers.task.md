@@ -1,7 +1,7 @@
 ---
 title: Move the two servers
 status: to-do
-owner: omar
+owner: people/omar
 due: 2027-01-12
 ---
 
