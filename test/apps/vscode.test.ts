@@ -123,3 +123,19 @@ test('nothing outside the open folder is read', async () => {
   put('views/board.view.tsx', t => `import '../parts/leak.css';\n${t}`);
   await until('the refusal', async () => { for (const f of frames()) if (/leak\.css is a link to a place outside the open folder/.test(await f.evaluate(() => document.body.innerText).catch(() => ''))) return true; });
 });
+test('a view reads all the folders that are open in the window, and nothing outside them', async () => {
+  const second = path.join(folder, 'second'), both = path.join(folder, 'both.code-workspace'), all = path.join(second, 'all.view.tsx'), here = path.relative(second, tasks);
+  const view = (folder: string) => `import { defineView, sql, useQuery } from '@openview/react';\nimport { markdown } from '@openview/markdown';\nexport default defineView({ title: 'Both', readers: { tasks: markdown('${folder}') } }, function Both() { const q = useQuery(sql\`SELECT count(*) AS n FROM tasks WHERE status = 'later'\`); return <main>{q.error ?? \`later: \${q.rows?.[0]?.n}\`}</main>; });`;
+  fs.mkdirSync(second);
+  fs.writeFileSync(all, view(`${here}/data/tasks`));
+  fs.writeFileSync(both, JSON.stringify({ folders: [{ path: tasks }, { path: second }], settings: {} }));
+  const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(VSCODE_|ELECTRON_)/.test(k)));
+  spawn(VSCODE, [`--user-data-dir=${path.join(folder, 'u')}`, `--extensions-dir=${path.join(folder, 'x')}`, '--reuse-window', both, all], { env, stdio: 'ignore' });
+  window = await until('the window with both folders', async () => { for (const p of await browser.pages()) if (p.url().includes('workbench.html') && await p.$('.tab[data-resource-name="all.view.tsx"]')) return p; }, 30_000);
+  await tab('all.view.tsx');
+  await drawing(frames, 'later: 0', 20_000);
+  put('data/tasks/plant-tree.task.md', t => t.replace(/status: .*/, 'status: later'));   // a change in the other folder
+  await drawing(frames, 'later: 1');
+  fs.writeFileSync(all, view('..'));
+  assert.match(await text(await drawing(frames, 'is outside the open')), /is outside the open folders records, second/);
+});

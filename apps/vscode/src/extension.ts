@@ -1,5 +1,5 @@
 // Open View in VS Code: a .view.tsx file opens as its drawing. The engine runs in the editor's page; this side only
-// gives it the files of the workspace folder that holds the view.
+// gives it the files of the folders that are open in this window. A change of a record stays in the folder that holds the view.
 import path from 'node:path';
 import crypto from 'node:crypto';
 import * as vscode from 'vscode';
@@ -93,7 +93,7 @@ function draw(context: vscode.ExtensionContext, { uri, values }: Showing, panel:
   const heard: vscode.Disposable[] = [];
   const pane = servePane({
     port: { send: m => { if (live) web.postMessage(m); }, hear: f => { heard.push(web.onDidReceiveMessage(f)); } },
-    file: uri.path, values, files: filesOf(folder),
+    file: uri.path, values, files: filesOf(vscode.workspace.workspaceFolders!.filter(f => f.uri.scheme === uri.scheme && f.uri.authority === uri.authority)),
     allowed, onAllow: what => { context.workspaceState.update(ALLOWED, [...new Set([...allowed(), what])]); },
     writers: { '@openview/dreamteamer': m => writeRecord(m, folder, vscode.Uri.joinPath(dist, 'openview-dreamteamer.mjs').fsPath) },
     // a view with no values is its file

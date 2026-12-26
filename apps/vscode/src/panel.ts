@@ -19,7 +19,7 @@ const inFolder = (uri: vscode.Uri) => vscode.workspace.asRelativePath(uri, false
 
 /** The views of one folder, by their path. */
 async function viewsOf(folder: vscode.WorkspaceFolder): Promise<Map<string, View>> {
-  const disk = filesOf(folder), texts = new Map<string, Promise<string | null>>(), imports = new Map<string, Promise<string[]>>();
+  const disk = filesOf([folder]), texts = new Map<string, Promise<string | null>>(), imports = new Map<string, Promise<string[]>>();
   const read = (f: string) => { if (!texts.has(f)) texts.set(f, disk.read(f).catch(() => null)); return texts.get(f)!; };
   const importsOf = (f: string, text: string) => {
     if (!imports.has(f)) imports.set(f, (async () => {
