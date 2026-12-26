@@ -1,0 +1,31 @@
+// A plain web page with the engine inside. This is all that a software must do to show open views.
+import { startEngine, type Files } from '@openview/engine';
+import { react } from '@openview/react/framework';
+import { markdown } from '@openview/markdown/reader';
+
+const get = async (url: string) => { const r = await fetch(url); return r.status === 404 ? null : r.ok ? r : Promise.reject(new Error(await r.text())); };
+const files: Files = {
+  read: async path => (await get('/files/read?path=' + encodeURIComponent(path)))?.text() ?? null,
+  list: async folder => (await get('/files/list?path=' + encodeURIComponent(folder)))?.json() ?? null,
+  watch: changed => { const s = new EventSource('/files/watch'); s.onmessage = e => changed(JSON.parse(e.data)); return () => s.close(); },
+};
+const bytes = async (url: string) => new Uint8Array(await (await fetch(url)).arrayBuffer());
+const [worker, wasm, json] = await Promise.all([fetch('/worker.js').then(r => r.text()), bytes('/duckdb.wasm'), bytes('/json.wasm')]);
+
+const engine = await startEngine({ frameworks: [react], readers: [markdown], assets: { worker, wasm, json } });
+const element = document.getElementById('view')!;
+let shown: { close(): void } | null = null;
+
+// the address of the page says which view is open, and with what
+function show() {
+  const q = new URLSearchParams(location.search), file = q.get('view');
+  shown?.close();
+  if (!file) { element.textContent = 'Name a view in the address: ?view=/views/board.view.tsx'; return; }
+  shown = engine.open({
+    file, values: JSON.parse(q.get('values') ?? '{}'), files, element,
+    onOpen: v => { history.pushState(null, '', '?' + new URLSearchParams({ view: v.file, values: JSON.stringify(v.values) })); show(); },
+    onState: s => { document.body.dataset.state = s.is; if (s.is === 'drawn') document.title = s.title; },
+  });
+}
+addEventListener('popstate', show);
+show();

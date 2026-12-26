@@ -1,0 +1,20 @@
+{
+  "name": "openview",
+  "private": true,
+  "type": "module",
+  "workspaces": ["packages/*", "apps/*", "examples/*"],
+  "scripts": {
+    "build": "node build.mjs",
+    "example": "node build.mjs && node apps/page/serve.mjs examples/tasks /views/board.view.tsx",
+    "types": "tsc -p tsconfig.json",
+    "test": "node build.mjs && node --test test/*.test.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.6",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "esbuild": "^0.28.2",
+    "puppeteer-core": "^25.17.0",
+    "typescript": "^5.9.0"
+  }
+}
