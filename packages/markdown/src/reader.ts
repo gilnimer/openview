@@ -1,6 +1,6 @@
 // The reader itself, for the software that runs the engine.
 import { parseDocument } from 'yaml';
-import type { Column, Gap, Reader, Row, Type } from '../../engine/src/types.ts';
+import type { Column, Gap, Reader, Row, Type } from '@openview/engine';
 import type { Options } from './index.ts';
 
 const HEADING = /^\uFEFF?---[ \t]*\r?\n([\s\S]*?)^---[ \t]*(?:\r?\n|$)/m;

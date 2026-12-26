@@ -1,5 +1,5 @@
 // The reader itself, for the software that runs the engine.
-import type { Reader } from '../../engine/src/types.ts';
+import type { Reader } from '@openview/engine';
 
 export const files: Reader = {
   name: '@openview/files',

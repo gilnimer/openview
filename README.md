@@ -1,4 +1,4 @@
-# Open View
+# <img src="logo/openview.svg" width="40" align="top" alt=""> Open View
 
 **Opens as it is. Shows what is.**
 
@@ -12,6 +12,8 @@ An open view is a file that draws other files, in the form that fits your questi
 6. **A view is a file too.** A person can ask for it, an agent can write it, and its owner can change it.
 
 [The pieces](PIECES.md) says what an open view is made of.
+
+![The board of the example, in VS Code](media/vscode.png)
 
 ## Try it
 
@@ -74,7 +76,7 @@ change.mutate(task.file, { status: { from: 'to-do', to: 'doing' } });
 
 Before the first change, Open View asks if this view may change `tasks`. The writer then starts a small command. It makes the change with the project's own dreamteamer, and ends. Nothing stays running. It changes fields of records that exist; it makes no new record and removes none.
 
-- **VS Code:** nothing to set up. It can change only the folder that you opened.
+- **VS Code:** nothing to set up. A view can read all the folders that are open in the window. It can change only the open folder that holds it.
 - **Chrome:** Chrome starts a command only after a setup. Do this one time, and name the folders that may change:
 
   ```sh
@@ -98,3 +100,9 @@ The command runs the dreamteamer that is installed in the project, so name only 
 | [`apps/page`](apps/page) | A plain web page with [the engine inside](apps/page/src/page.ts). |
 | [`apps/vscode`](apps/vscode) | The VS Code extension. |
 | [`apps/chrome`](apps/chrome) | The Chrome extension. |
+
+## Versions
+
+One version for all the packages and both extensions, and a git tag for each: `v0.1.0`. [CHANGELOG.md](CHANGELOG.md) says what changed. [`release.mjs`](release.mjs) makes a version and publishes it.
+
+[Privacy](PRIVACY.md): the extensions collect nothing and send nothing.

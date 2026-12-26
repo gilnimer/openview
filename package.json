@@ -1,5 +1,6 @@
 {
   "name": "openview",
+  "version": "0.0.0",
   "private": true,
   "type": "module",
   "workspaces": ["packages/*", "apps/*", "examples/*"],
@@ -9,6 +10,7 @@
     "types": "tsc -p tsconfig.json",
     "test": "node build.mjs && node --test test/*.test.ts",
     "test:apps": "node build.mjs && node --test test/apps/*.test.ts",
+    "test:npm": "node build.mjs && node pack.mjs && node --test test/npm/*.test.ts",
     "package": "node build.mjs && npm run package -w openview-vscode"
   },
   "devDependencies": {

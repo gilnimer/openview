@@ -26,7 +26,7 @@ before(async () => {
 after(async () => { await browser?.close(); remove(); });
 
 async function open(view: string): Promise<Page> {
-  const p = await browser.newPage(); await p.bringToFront(); await p.setViewport({ width: 1100, height: 700 });
+  const p = await browser.newPage(); await p.bringToFront(); await p.setViewport({ width: 1280, height: 800 });
   p.on('request', r => { if (/^(https?|wss?):/.test(r.url())) web.push(r.url()); });
   await p.goto(pathToFileURL(path.join(tasks, view)).href);
   return p;

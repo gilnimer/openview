@@ -1,7 +1,6 @@
 {
   "manifest_version": 3,
   "name": "Open View",
-  "version": "0.0.1",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAsTUpXY7NkVGfZGe/8eFXtp7gIgyes2E8AxqWuuxVttOTfVF738CR0AGQNz8jF/4xdi74PGW6NVCcEw14zs13sbdc4Ava6yUGY81t62L/mXUn0l45aMh1WLJdPPBoRnsyum3IiusJfu6ow6UNwEWmd6yzbqq7CHZS2pqw8FMRZJn9yKJ3wv8ManbFwsEwFB1yIdMcRv5gI0poU/oYJ+fsS1hurlyGVdVYmnWzVOGV26Ti920+fNA6THA7I3gD++IPQ1VdjiMLwNK6s/baAEFvm8U3gta16BRxRla3d+oAztWhWnZO+/L8Rri8Pc3LHDmVv/L3/7ibzUd6ZFBOXRrOtQIDAQAB",
   "description": "A .view.tsx file on this computer opens as its drawing.",
   "minimum_chrome_version": "123",
@@ -15,6 +14,7 @@
     "sandbox": "sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval' chrome-extension:; style-src 'unsafe-inline'; img-src data: blob:; media-src blob:; font-src data:; connect-src blob:; worker-src blob:; frame-src 'self'"
   },
   "options_ui": { "page": "options.html", "open_in_tab": true },
-  "action": { "default_title": "Open View" },
+  "icons": { "16": "icon-16.png", "32": "icon-32.png", "48": "icon-48.png", "128": "icon-128.png" },
+  "action": { "default_title": "Open View", "default_icon": { "16": "icon-16.png", "32": "icon-32.png" } },
   "background": { "service_worker": "background.js" }
 }
