@@ -1,6 +1,6 @@
 {
   "name": "@openview/pane",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "description": "The engine in a web page of its own, for software that has the files outside that page.",
   "license": "MIT",

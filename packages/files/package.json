@@ -1,6 +1,6 @@
 {
   "name": "@openview/files",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "description": "Reader: the files of a folder, one row each. For pictures and videos.",
   "license": "MIT",
