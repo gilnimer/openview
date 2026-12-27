@@ -5,6 +5,10 @@ import * as vscode from 'vscode';
 import { findImport, translate } from '@openview/engine/compile';
 import { readDeclaration } from '@openview/engine/declare';
 import { react } from '@openview/react/framework';
+import { code } from '@openview/code/reader';
+import { duckdb } from '@openview/duckdb/reader';
+import { kubernetes } from '@openview/kubernetes/reader';
+import { terraform } from '@openview/terraform/reader';
 import { files } from '@openview/files/reader';
 import { markdown } from '@openview/markdown/reader';
 import { filesOf } from './files.ts';
@@ -41,7 +45,7 @@ async function viewsOf(folder: vscode.WorkspaceFolder): Promise<Map<string, View
     const v: View = { title: path.posix.basename(uri.path), uri, path: inFolder(uri), needs: [], made: await madeOf(uri.path) };
     try {
       // which writers a view names does not matter here: without them it still opens
-      const d = readDeclaration(v.path, (await read(uri.path)) ?? '', [markdown, files], [], react);
+      const d = readDeclaration(v.path, (await read(uri.path)) ?? '', [markdown, files, duckdb, terraform, kubernetes, code], [], react);
       v.title = d.title; v.needs = Object.entries(d.needs).map(([k, what]) => `${k}: ${what}`);
     } catch (e: any) { v.wrong = String(e.message ?? e); }
     return [uri.path, v];

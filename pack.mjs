@@ -8,7 +8,7 @@ import { inside, notices } from './notices.mjs';
 const at = (...p) => path.join(import.meta.dirname, ...p), json = f => JSON.parse(fs.readFileSync(f, 'utf8'));
 const { version } = json(at('package.json')), out = at('dist/npm'), types = at('dist/types');
 /** In the order to publish: a package comes after the ones it needs. */
-export const PACKAGES = ['engine', 'react', 'markdown', 'files', 'dreamteamer', 'pane'];
+export const PACKAGES = ['engine', 'react', 'markdown', 'files', 'duckdb', 'terraform', 'kubernetes', 'code', 'dreamteamer', 'pane'];
 
 export async function pack() {
   if (!version) throw new Error('package.json has no version');
@@ -26,12 +26,13 @@ export async function pack() {
 
     // what is not TypeScript
     const copy = f => fs.copyFileSync(path.join(from, 'dist', f), path.join(to, f));
-    if (name === 'engine') for (const f of ['worker.js', 'duckdb.wasm', 'json.wasm']) { copy(f); exports['./' + f] = './' + f; }
+    if (name === 'engine') for (const f of fs.readdirSync(path.join(from, 'dist')).filter(f => f === 'worker.js' || f.endsWith('.wasm'))) { copy(f); exports['./' + f] = './' + f; }
+    if (name === 'kubernetes') for (const f of ['kubernetes.js', 'kubernetes.wasm.gz']) { copy(f); exports['./' + f] = './' + f; }
     if (name === 'react') { copy('framework.js'); copy('framework.d.ts'); exports['./framework'] = { types: './framework.d.ts', default: './framework.js' }; theirs.push('react', 'react-dom', 'scheduler'); }
     if (name === 'dreamteamer') copy('openview-dreamteamer.mjs');
-    if (theirs.length) fs.writeFileSync(path.join(to, 'THIRD-PARTY.txt'), notices(theirs));
+    if (theirs.length) fs.writeFileSync(path.join(to, 'THIRD-PARTY.txt'), notices(theirs, name === 'kubernetes'));
     fs.copyFileSync(at('LICENSE'), path.join(to, 'LICENSE'));
-    fs.copyFileSync(path.join(from, 'README.md'), path.join(to, 'README.md'));
+    for (const f of ['README.md', 'AGENTS.md']) if (fs.existsSync(path.join(from, f))) fs.copyFileSync(path.join(from, f), path.join(to, f));
 
     // all the packages have one version, and work with each other only in that version
     const needs = Object.fromEntries(Object.entries(p.dependencies ?? {}).map(([k, v]) => [k, k.startsWith('@openview/') ? version : v]));

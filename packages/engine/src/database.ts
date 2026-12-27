@@ -2,7 +2,7 @@
 // only the tables it is given. The same database runs in every software, so a view gets the same answer everywhere.
 import * as duckdb from '@duckdb/duckdb-wasm';
 import { checkTables } from './allowed.ts';
-import type { Column, Row, Rows, Type } from './types.ts';
+import type { Column, FromDuckDB, Row, Rows, Type } from './types.ts';
 
 const MOST = 5000;   // rows of one answer
 const DUCK: Record<Type, string> = { text: 'VARCHAR', integer: 'BIGINT', number: 'DOUBLE', 'yes-no': 'BOOLEAN', date: 'DATE', time: 'TIMESTAMP', json: 'JSON' };
@@ -22,6 +22,19 @@ function typeFrom(duck: string): { type: Type; list?: boolean } | null {
 
 const name = (id: string) => '"' + id.replace(/"/g, '""') + '"';
 const text = (s: string) => `'${s.replace(/'/g, "''")}'`;
+
+/** The functions that take one file and not a list. */
+const ONE = new Set(['read_xlsx', 'sqlite_scan']);
+/** The parts that come from the community of DuckDB, and have its signature. */
+const COMMUNITY = new Set(['yaml']);
+/** A value of an option, as SQL. */
+function literal(v: unknown): string {
+  if (typeof v === 'string') return text(v);
+  if (typeof v === 'boolean' || (typeof v === 'number' && Number.isFinite(v))) return String(v);
+  if (Array.isArray(v)) return `[${v.map(literal).join(', ')}]`;
+  if (v && typeof v === 'object') return `{${Object.entries(v).map(([k, x]) => `${text(k)}: ${literal(x)}`).join(', ')}}`;
+  throw new Error(`${v} cannot be the value of an option`);
+}
 
 /** A time as the database keeps it, in UTC. A time with no zone is read as UTC. */
 function utc(v: string): string {
@@ -49,31 +62,52 @@ function bind(sql: string, values: Row): string {
 }
 const firstWord = (sql: string) => (/^[A-Za-z]+/.exec(sql.replace(/^(\s+|--[^\n]*(\n|$)|\/\*[\s\S]*?\*\/|\()+/, ''))?.[0] ?? '').toUpperCase();
 
+export type Assets = { worker: string; wasm: Uint8Array; json: Uint8Array; parts?: Record<string, Uint8Array> };
 export type Database = {
-  ask(sql: string, values: Row, tables: Record<string, Rows>): Promise<{ columns: Column[]; rows: Row[] }>;
+  ask(sql: string, values: Row, tables: Record<string, Rows | FromDuckDB>): Promise<{ columns: Column[]; rows: Row[] }>;
   /** the files changed: drop the tables that were made from them */
   forget(): Promise<void>;
   close(): Promise<void>;
 };
 
-export async function startDatabase(assets: { worker: string; wasm: Uint8Array; json: Uint8Array }): Promise<Database> {
+export async function startDatabase(assets: Assets): Promise<Database> {
   const url = URL.createObjectURL(new Blob([assets.worker], { type: 'text/javascript' }));
   const worker = new Worker(url);
-  worker.postMessage({ openview: { wasm: assets.wasm, json: assets.json } });
+  worker.postMessage({ openview: { wasm: assets.wasm, parts: { ...assets.parts, json: assets.json } } });
   const db = new duckdb.AsyncDuckDB(new duckdb.VoidLogger(), worker);
   await db.instantiate('https://openview/duckdb.wasm');   // the worker answers this from the message above
   URL.revokeObjectURL(url);
   const main = await db.connect();
   await main.query('LOAD json');
 
-  let made = new Map<Rows, string>(), count = 0, last: Promise<unknown> = Promise.resolve();
+  const loaded = new Set(['json']);
+  let made = new Map<Rows | FromDuckDB, string>(), count = 0, last: Promise<unknown> = Promise.resolve();
   // one thing at a time: the worker has one thread, and a table is dropped only between questions
   const inLine = <T>(f: () => Promise<T>): Promise<T> => { const r = last.then(f, f); last = r.catch(() => {}); return r; };
 
-  async function load(t: Rows): Promise<string> {
+  /** DuckDB reads the files itself. They are here only while it does, and then they are a table like every other. */
+  async function readFiles(t: FromDuckDB, table: string) {
+    const says = `${t.duckdb}() of ${t.files.length === 1 ? t.files[0].file : `${t.files.length} files`}`;
+    if (t.needs && !loaded.has(t.needs)) {
+      if (!assets.parts?.[t.needs]) throw new Error(`${says} needs the part ${t.needs} of DuckDB, and this software does not have it`);
+      if (COMMUNITY.has(t.needs)) await main.query(`INSTALL ${t.needs} FROM community`);
+      await main.query(`LOAD ${t.needs}`); loaded.add(t.needs);
+    }
+    const options = Object.entries(t.options).map(([k, v]) => { if (!/^[a-z_]+$/i.test(k)) throw new Error(`${says}: ${k} is not the name of an option`); return `, ${k} = ${literal(v)}`; });
+    const names = t.files.map(f => f.file), one = ONE.has(t.duckdb), beside = t.duckdb === 'sqlite_scan' ? [`${names[0]}-journal`, `${names[0]}-wal`] : [];
+    if (one && names.length > 1) throw new Error(`${says}: it reads one file`);
+    try {
+      for (const f of t.files) await db.registerFileBuffer(f.file, f.bytes.slice());   // a copy: the worker keeps what it is given
+      for (const f of beside) await db.registerFileBuffer(f, new Uint8Array());   // SQLite looks for changes that were not finished
+      await main.query(`CREATE TABLE ${table} AS SELECT * FROM ${t.duckdb}(${[one ? text(names[0]) : literal(names), ...(t.given ?? []).map(text)].join(', ')}${options.join('')})`);
+    } catch (e: any) { throw new Error(`${says}: ${e.message}`); }
+    finally { for (const f of [...names, ...beside]) await db.dropFile(f).catch(() => {}); }
+  }
+  async function load(t: Rows | FromDuckDB): Promise<string> {
     const have = made.get(t);
     if (have) return have;
     const table = `t${++count}`, file = `${table}.json`;
+    if ('duckdb' in t) { await readFiles(t, table); made.set(t, table); return table; }
     if (!t.columns.length) await main.query(`CREATE TABLE ${table} (nothing VARCHAR)`);
     else if (!t.rows.length) await main.query(`CREATE TABLE ${table} (${t.columns.map(c => `${name(c.name)} ${typeOf(c)}`).join(', ')})`);
     else {

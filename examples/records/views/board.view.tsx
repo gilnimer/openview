@@ -3,6 +3,8 @@ import { useState } from 'react';
 import { defineView, open, sql, today, useQuery } from '@openview/react';
 import { markdown } from '@openview/markdown';
 import Board from '../parts/board';
+import { Page, STATUSES } from '../parts/page';
+import { NativeSelect, NativeSelectOption } from '../parts/ui/native-select';
 import Task from './task.view';
 
 export default defineView({
@@ -20,14 +22,12 @@ export default defineView({
     FROM tasks t LEFT JOIN people p ON p.file LIKE '%/' || t.owner || '.person.md'
     WHERE ${person} = '' OR p.file = ${person}
     ORDER BY t.due NULLS LAST`);
-  return <main className="page">
-    <header>
-      <h1>Office move</h1>
-      <select value={person} onChange={e => setPerson(e.target.value)} aria-label="Person">
-        <option value="">Everyone</option>
-        {people.rows.map(p => <option key={p.file} value={p.file}>{p.name}</option>)}
-      </select>
-    </header>
-    <Board tasks={tasks} columns={['to-do', 'doing', 'done']} onOpen={t => open(Task, { file: t.file })} />
-  </main>;
+  return <Page title="Office move" about="Each card is a Markdown file." beside={
+    <NativeSelect value={person} onChange={e => setPerson(e.target.value)} aria-label="Person">
+      <NativeSelectOption value="">Everyone</NativeSelectOption>
+      {people.rows.map(p => <NativeSelectOption key={p.file} value={p.file}>{p.name}</NativeSelectOption>)}
+    </NativeSelect>
+  }>
+    <Board tasks={tasks} columns={STATUSES} onOpen={t => open(Task, { file: t.file })} />
+  </Page>;
 });

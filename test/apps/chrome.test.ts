@@ -43,14 +43,14 @@ test('it asks for the folder, draws the board, opens a task, and goes back', asy
   await until('the title', async () => (await p.title()) === 'Office move');
   if (process.env.SHOTS) await p.screenshot({ path: path.join(process.env.SHOTS, 'chrome.png') });
   await f.select('select', '/' + path.join(tasks, 'data/people/omar.person.md').slice(1));
-  await until('the filter', async () => (await f.$$('.board button')).length === 2);
-  await f.click('.board button');
-  assert.match(await text(await drawing(() => p.frames(), 'to-do · omar ·')), /to-do · omar · 2027-01-12/);
+  await until('the filter', async () => (await f.$$('[data-slot=card] button')).length === 2);
+  await f.click('[data-slot=card] button');
+  assert.match(await text(await drawing(() => p.frames(), 'to-do omar 2027')), /to-do\s+omar\s+2027-01-12/);
   assert.match(p.url(), /task\.view\.tsx#/);
   await until('the title of the task', async () => (await p.title()) === 'Move the two servers');
   assert.match(p.url(), /task\.view\.tsx#file=\/.*\/data\/tasks\/move-servers\.task\.md$/);   // the real file, as text
   await p.reload();
-  await drawing(() => p.frames(), 'to-do · omar ·');
+  await drawing(() => p.frames(), 'to-do omar 2027');
   await p.goBack();
   await sameBoard(await drawing(() => p.frames(), 'done 2'));
 });
@@ -76,10 +76,10 @@ test('a changed file is drawn again, and so is a changed view', async () => {
   await drawing(() => p.frames(), 'done 2');
   put('data/tasks/plant-tree.task.md', t => t.replace('to-do', 'done'));
   await drawing(() => p.frames(), 'done 3');
-  put('views/board.view.tsx', t => t.replace('<h1>Office move</h1>', '<h1>Changed</h1>'));
+  put('views/board.view.tsx', t => t.replace('title="Office move"', 'title="Changed"'));
   await drawing(() => p.frames(), 'Changed');
 });
-test('a picture shows, a film plays, and the view knows its host', async () => {
+test('a picture shows, a film plays, each format gives its rows, and the view knows its host', async () => {
   const p = await open('views/media.view.tsx');
   await media(() => p.frames(), 'chrome');
 });

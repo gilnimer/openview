@@ -1,0 +1,45 @@
+/* The look of the components, from Tailwind. It makes styles.css:   npm run styles
+   A view imports styles.css, so it opens without this step. Run it again after you use a new class. */
+@import "tailwindcss" source(none);
+@source "../../parts";
+@source "../../views";
+
+/* the names of shadcn/ui, with the colours of the software that shows the view */
+:root {
+  --radius: 0.625rem;
+  --background: var(--ov-back);
+  --foreground: var(--ov-text);
+  --card: var(--ov-back);
+  --card-foreground: var(--ov-text);
+  --primary: var(--ov-text);
+  --primary-foreground: var(--ov-back);
+  --muted: var(--ov-raised);
+  --muted-foreground: var(--ov-quiet);
+  --destructive: var(--ov-bad);
+  --warning: var(--ov-warn);
+  --success: var(--ov-good);
+  --border: var(--ov-line);
+  --input: var(--ov-line);
+  --ring: var(--ov-accent);
+}
+@theme inline {
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --font-sans: var(--ov-font);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-destructive: var(--destructive);
+  --color-warning: var(--warning);
+  --color-success: var(--success);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+}
+@layer base { * { @apply border-border; } }

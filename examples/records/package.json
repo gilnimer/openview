@@ -1,3 +1,5 @@
 { "name": "example-records", "version": "0.0.0", "private": true, "type": "module",
   "dreamteamer": { "data_path": "data", "harnesses": [], "gitignore_runtime_folder": true, "workspace_module": "default", "disable": [] },
-  "dependencies": { "@openview/react": "*", "@openview/markdown": "*", "@openview/dreamteamer": "*", "dreamteamer": "0.58.1" } }
+  "scripts": { "styles": "tailwindcss -i parts/ui/theme.css -o parts/ui/styles.css" },
+  "dependencies": { "@openview/react": "*", "@openview/markdown": "*", "@openview/dreamteamer": "*", "dreamteamer": "0.58.1" },
+  "devDependencies": { "@tailwindcss/cli": "4.3.5", "tailwindcss": "4.3.5" } }

@@ -1,0 +1,9 @@
+{
+  "name": "@openview/duckdb",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Reader: the files that DuckDB reads, such as CSV, JSON, Parquet, Excel, YAML, SQLite and text.",
+  "license": "MIT",
+  "type": "module",
+  "exports": { ".": "./src/index.ts", "./reader": "./src/reader.ts" }
+}

@@ -7,6 +7,9 @@ export type Row = Record<string, unknown>;
 /** Something in the files that could not be read. `says` is one sentence for a person. */
 export type Gap = { file: string; says: string };
 export type Rows = { columns: Column[]; rows: Row[]; gaps: Gap[] };
+/** Files that DuckDB turns into rows itself. `duckdb` is its function, `needs` the part of DuckDB that has it, and `given`
+ *  what the function takes after the files. */
+export type FromDuckDB = { duckdb: string; needs?: string; files: { file: string; bytes: Uint8Array }[]; given?: string[]; options: Record<string, unknown>; gaps: Gap[] };
 
 /** How the software around the engine reads files. Every path starts with `/`; what it stands for is up to the software. */
 export type Files = {
@@ -26,9 +29,17 @@ export type ReaderContext = {
   files: Files;
   /** a path as the view wrote it, from the folder of the view file, as a full path */
   path(written: string): string;
+  /** what `make` gives, made once for this `key` until a file changes: for a reader whose tables all come from the same files */
+  once<T>(key: string, make: () => Promise<T>): Promise<T>;
+  /** a program that the reader starts in a worker, as this software has it */
+  program(name: string): Promise<Program>;
 };
+/** A program for a reader. `worker` is the script of the worker, and `wasm` what the reader sends it first. */
+export type Program = { worker: string; wasm: Uint8Array };
+/** The programs that a software has, by name. Each one loads only when a reader needs it. */
+export type Programs = Record<string, () => Promise<Program>>;
 /** A reader: the functions a view may import from the package `name`, and what each one gives. */
-export type Reader = { name: string; read: Record<string, (context: ReaderContext, ...args: any[]) => Promise<Rows>> };
+export type Reader = { name: string; read: Record<string, (context: ReaderContext, ...args: any[]) => Promise<Rows | FromDuckDB>> };
 /** A call of a reader's function, as a view writes it in its `readers`. */
 export type ReaderCall = { reader: string; call: string; args: unknown[] };
 

@@ -9,6 +9,7 @@ export async function withDatabase(page: Page) {
   await page.evaluate(b.outputFiles[0].text + `;(async () => {
     const bytes = async u => new Uint8Array(await (await fetch(u)).arrayBuffer());
     const [worker, wasm, json] = await Promise.all([fetch('/worker.js').then(r => r.text()), bytes('/duckdb.wasm'), bytes('/json.wasm')]);
-    globalThis.database = await made.startDatabase({ worker, wasm, json });
+    const parts = {}; for (const p of ['avro', 'excel', 'parquet', 'sqlite_scanner', 'yaml']) parts[p] = await bytes('/' + p + '.wasm');
+    globalThis.database = await made.startDatabase({ worker, wasm, json, parts });
   })()`);
 }

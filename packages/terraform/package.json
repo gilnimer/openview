@@ -1,0 +1,10 @@
+{
+  "name": "@openview/terraform",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Reader: a Terraform folder as tables, such as its resources, their links and their values.",
+  "license": "MIT",
+  "type": "module",
+  "exports": { ".": "./src/index.ts", "./reader": "./src/reader.ts" },
+  "dependencies": { "@openview/engine": "*" }
+}

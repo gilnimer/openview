@@ -1,7 +1,9 @@
 // One task of the office move.
 import { defineView, sql, useQuery, useTitle } from '@openview/react';
 import { markdown } from '@openview/markdown';
-import '../parts/board.css';
+import { Dot, Page, Problem } from '../parts/page';
+import { Badge } from '../parts/ui/badge';
+import { Card, CardContent } from '../parts/ui/card';
 
 export default defineView({
   title: 'Task',
@@ -10,12 +12,15 @@ export default defineView({
 }, function Task({ file }: { file: string }) {
   const { rows: [task], loading, error } = useQuery(sql`SELECT title, status, owner, due, body FROM tasks WHERE file = ${file}`);
   useTitle(task?.title);
-  if (error) return <p className="bad">{error}</p>;
+  if (error) return <Problem>{error}</Problem>;
   if (loading) return null;
-  if (!task) return <p className="bad">There is no task {file}.</p>;
-  return <main className="page">
-    <h1>{task.title}</h1>
-    <p className="quiet">{task.status} · {task.owner?.replace('people/', '') ?? 'nobody'} · {task.due ?? 'no due date'}</p>
-    <p>{task.body}</p>
-  </main>;
+  if (!task) return <Problem>There is no task {file}.</Problem>;
+  return <Page title={task.title}>
+    <div className="flex flex-wrap gap-2">
+      <Badge variant="outline"><Dot status={task.status} />{task.status}</Badge>
+      <Badge variant="outline">{task.owner?.replace('people/', '') ?? 'nobody'}</Badge>
+      <Badge variant="outline">{task.due ?? 'no due date'}</Badge>
+    </div>
+    <Card><CardContent className="p-4 text-sm leading-relaxed whitespace-pre-line">{task.body}</CardContent></Card>
+  </Page>;
 });

@@ -2,8 +2,10 @@
 import { defineView, sql, useQuery, useWriter } from '@openview/react';
 import { markdown } from '@openview/markdown';
 import { dreamteamer } from '@openview/dreamteamer';
-import '../parts/board.css';
-import '../parts/tasks.css';
+import { Page, Problem, STATUSES } from '../parts/page';
+import { Card } from '../parts/ui/card';
+import { NativeSelect, NativeSelectOption } from '../parts/ui/native-select';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../parts/ui/table';
 
 export default defineView({
   title: 'Tasks of the move',
@@ -18,24 +20,23 @@ export default defineView({
   const tasks = useQuery(sql`SELECT file, title, status, owner, due FROM tasks ORDER BY due NULLS LAST`);
   const people = useQuery(sql`SELECT 'people/' || replace(parse_filename(file), '.person.md', '') AS id, name FROM people ORDER BY name`);
   const change = useWriter('tasks');
-  if (tasks.error || people.error) return <p className="bad">{tasks.error ?? people.error}</p>;
+  if (tasks.error || people.error) return <Problem>{tasks.error ?? people.error}</Problem>;
   const set = (file: string, field: string, from: string | null, to: string) => change.mutate(file, { [field]: { from, to: to || null } });
-  return <main className="page">
-    <header><h1>Tasks of the move</h1></header>
-    <table>
-      <thead><tr><th>Task</th><th>Status</th><th>Who</th><th>Due</th></tr></thead>
-      <tbody>{tasks.rows.map(t => <tr key={t.file}>
-        <td>{t.title}</td>
-        <td><select aria-label={`Status of ${t.title}`} disabled={!change.ready} title={change.why ?? undefined} value={t.status} onChange={e => set(t.file, 'status', t.status, e.target.value)}>
-          {['to-do', 'doing', 'done'].map(s => <option key={s}>{s}</option>)}
-        </select></td>
-        <td><select aria-label={`Who does ${t.title}`} disabled={!change.ready} title={change.why ?? undefined} value={t.owner ?? ''} onChange={e => set(t.file, 'owner', t.owner, e.target.value)}>
-          <option value="">nobody</option>
-          {people.rows.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
-        </select></td>
-        <td>{t.due ?? 'no due date'}</td>
-      </tr>)}</tbody>
-    </table>
-    {change.why && <p className="quiet">{change.why}</p>}
-  </main>;
+  const off = { disabled: !change.ready, title: change.why ?? undefined };
+  return <Page title="Tasks of the move" about={change.why ?? 'A change here is written to the file of the task.'}>
+    <Card className="overflow-hidden"><Table>
+      <TableHeader><TableRow><TableHead>Task</TableHead><TableHead>Status</TableHead><TableHead>Who</TableHead><TableHead>Due</TableHead></TableRow></TableHeader>
+      <TableBody>{tasks.rows.map(t => <TableRow key={t.file}>
+        <TableCell className="font-medium">{t.title}</TableCell>
+        <TableCell><NativeSelect aria-label={`Status of ${t.title}`} {...off} value={t.status} onChange={e => set(t.file, 'status', t.status, e.target.value)}>
+          {STATUSES.map(s => <NativeSelectOption key={s}>{s}</NativeSelectOption>)}
+        </NativeSelect></TableCell>
+        <TableCell><NativeSelect aria-label={`Who does ${t.title}`} {...off} value={t.owner ?? ''} onChange={e => set(t.file, 'owner', t.owner, e.target.value)}>
+          <NativeSelectOption value="">nobody</NativeSelectOption>
+          {people.rows.map(p => <NativeSelectOption key={p.id} value={p.id}>{p.name}</NativeSelectOption>)}
+        </NativeSelect></TableCell>
+        <TableCell className="text-muted-foreground tabular-nums">{t.due ?? 'no due date'}</TableCell>
+      </TableRow>)}</TableBody>
+    </Table></Card>
+  </Page>;
 });

@@ -12,7 +12,7 @@ const change = useWriter('tasks');
 change.mutate(task.file, { status: { from: 'to-do', to: 'doing' } });
 ```
 
-Open View asks a person before the first change. The change is made by the dreamteamer of the project itself, so its rules hold. It is refused when the file has another value than the view showed.
+Open View asks a person before the first change. The change is made by the dreamteamer of the project itself, so its rules hold. It is refused when the file has another value than the view showed. It changes fields of records that exist; it makes no new record and removes none.
 
 ## Chrome
 

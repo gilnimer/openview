@@ -1,13 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { markdown } from '../packages/markdown/src/reader.ts';
-import { resolve } from '../packages/engine/src/paths.ts';
+import type { Rows } from '../packages/engine/src/types.ts';
+import { contextWith } from './context.ts';
 
-const from = (files: Record<string, string>) => ({
-  files: { read: async (p: string) => files[p] ?? null, bytes: async () => null, list: async (d: string) => { const f = Object.keys(files).filter(x => x.startsWith(d + '/')); return f.length ? f : null; } },
-  path: (w: string) => resolve('/views', w),
-});
-const read = (files: Record<string, string>, ...args: any[]) => markdown.read.markdown(from(files), ...args);
+const read = (files: Record<string, string>, ...args: any[]) => markdown.read.markdown(contextWith(files), ...args) as Promise<Rows>;
 
 test('each file is a row, with its fields as they are', async () => {
   const r = await read({ '/data/a.md': '---\ntitle: One\ndue: 2026-03-02\ndays: 3\ntags: [x, y]\n---\nHello' }, '../data', { body: true });

@@ -22,7 +22,7 @@ export default defineView({
 });
 ```
 
-Open the file in VS Code or Chrome with the Open View extension. The extension has these packages inside: you install them only so that your editor knows the types.
+Open the file in VS Code or Chrome with [the Open View extension](https://github.com/gilnimer/openview#install-it). The extension has these packages inside: you install them only so that your editor knows the types.
 
 | function | what it does |
 |---|---|
@@ -32,3 +32,5 @@ Open the file in VS Code or Chrome with the Open View extension. The extension h
 | `useWriter` | changes files through a writer |
 | `open` | opens another view |
 | `useTitle`, `host`, `today` | the name of the tab, the software that shows the view, and the date |
+
+A view imports its own files, React and the packages of Open View, and no other package. An agent that writes a view reads [AGENTS.md](AGENTS.md), which comes with this package.

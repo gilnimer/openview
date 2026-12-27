@@ -2,6 +2,21 @@
 
 One version for all the packages and both extensions. Each has a git tag, such as `v0.1.0`. Before 1.0, a new middle number can change how a view is written; a new last number does not.
 
+## 0.1.1
+
+- Reader `@openview/duckdb`: a view reads CSV, JSON, Parquet, Excel, YAML, Avro, SQLite and text files, with the read functions of DuckDB.
+- Reader `@openview/terraform`: a Terraform folder as tables.
+- Reader `@openview/kubernetes`: a GitOps repository as tables. Kustomize and Helm run inside the page.
+- Reader `@openview/code`: the files, the routes and the addresses in the TypeScript and JavaScript of a folder.
+- For software that shows views: `programs` has what a reader starts in a worker, and a reader can keep what several tables share, with `once`.
+- For software that shows views: `assets.parts` has the formats that DuckDB keeps apart, and a reader can give files for DuckDB to read.
+- VS Code: its keys, such as those for the list of files and for copy, work while a view has the focus. For software that shows views: `onKey`.
+- `SETUP.md`: an agent, such as Claude Code, follows it and installs Open View for a person, step by step.
+- Both extensions are files of each release on GitHub.
+- Instructions for agents: `AGENTS.md` for this repository, and one in `@openview/react` for writing a view.
+- The example is drawn with components of shadcn/ui.
+- Every package, app and example has a README.
+
 ## 0.1.0
 
 The first version.

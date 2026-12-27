@@ -4,6 +4,6 @@
   "private": true,
   "license": "MIT",
   "type": "module",
-  "dependencies": { "@openview/pane": "*", "@openview/react": "*", "@openview/markdown": "*", "@openview/files": "*", "@openview/dreamteamer": "*" },
+  "dependencies": { "@openview/pane": "*", "@openview/react": "*", "@openview/markdown": "*", "@openview/files": "*", "@openview/code": "*", "@openview/duckdb": "*", "@openview/kubernetes": "*", "@openview/terraform": "*", "@openview/dreamteamer": "*" },
   "devDependencies": { "@types/chrome": "^0.1.0" }
 }

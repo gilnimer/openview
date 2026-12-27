@@ -1,4 +1,5 @@
 // The page of the extension: it reads the files, and gives them to the closed page that has the engine.
+import { PARTS } from '@openview/engine/parts';
 import { fromAddress } from '@openview/engine/address';
 import { servePane } from '@openview/pane/outside';
 import { HOST, type Answer, type Message } from '@openview/dreamteamer/messages';
@@ -38,9 +39,11 @@ async function show(root: string) {
   const files = filesOf(root), may = await writes();
   const inside = document.createElement('iframe');
   const [worker, wasm, json] = await Promise.all([fetch('worker.js').then(r => r.text()), bytes('duckdb.wasm'), bytes('json.wasm')]);
+  const parts = Object.fromEntries(await Promise.all(PARTS.map(async p => [p, await bytes(`${p}.wasm`)] as const)));
   pane = servePane({
     port: { send: m => inside.contentWindow!.postMessage(m, '*'), hear: f => addEventListener('message', e => { if (e.source === inside.contentWindow) f(e.data); }) },
-    file, values, files, assets: { worker, wasm, json },
+    file, values, files, assets: { worker, wasm, json, parts },
+    programs: { kubernetes: async () => ({ worker: await (await fetch('kubernetes.js')).text(), wasm: await bytes('kubernetes.wasm.gz') }) },
     allowed: () => may, onAllow: what => { may.push(what); allowWrite(what); },
     writers: { '@openview/dreamteamer': async m => { await writeRecord(m, root); if (m.is === 'mutate') files.lookNow(); } },
     onOpen: v => tell({ openview: 'go', ...v }),

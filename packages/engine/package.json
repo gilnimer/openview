@@ -5,7 +5,7 @@
   "description": "Shows an open view. Any software can put it inside.",
   "license": "MIT",
   "type": "module",
-  "exports": { ".": "./src/index.ts", "./declare": "./src/declare.ts", "./compile": "./src/compile.ts", "./address": "./src/address.ts" },
+  "exports": { ".": "./src/index.ts", "./declare": "./src/declare.ts", "./compile": "./src/compile.ts", "./address": "./src/address.ts", "./parts": "./src/parts.ts", "./paths": "./src/paths.ts" },
   "dependencies": { "acorn": "^8.19.2", "sucrase": "^3.35.1" },
   "devDependencies": { "@duckdb/duckdb-wasm": "1.33.1-dev136.0" }
 }

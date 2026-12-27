@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import test, { after, before } from 'node:test';
 import puppeteer, { type Browser, type Page } from 'puppeteer-core';
+import { GITOPS } from './gitops.ts';
 import { copyExample } from './records.ts';
 // @ts-ignore a plain script
 import { serve } from '../apps/page/serve.mjs';
@@ -36,10 +37,10 @@ test('the board draws, a filter asks again, and a click opens a task', async () 
   const p = await open('/views/board.view.tsx'), f = await frame(p);
   assert.deepEqual(await f.$$eval('h2', x => x.map(e => e.textContent)), ['to-do 3', 'doing 2', 'done 2']);
   await f.select('select', '/data/people/omar.person.md');
-  await f.waitForFunction(() => document.querySelectorAll('.board button').length === 2);
-  await f.click('.board button');
+  await f.waitForFunction(() => document.querySelectorAll('[data-slot=card] button').length === 2);
+  await f.click('[data-slot=card] button');
   await p.waitForFunction(() => document.title === 'Move the two servers');
-  assert.match(await (await frame(p)).$eval('main', e => e.textContent!), /Move the two servers.*to-do · omar · 2027-01-12/);
+  assert.match(await (await frame(p)).$eval('main', e => e.textContent!), /Move the two servers.*to-do.*omar.*2027-01-12/);
   await p.goBack();
   await p.waitForFunction(() => document.title === 'Office move');
 });
@@ -66,6 +67,32 @@ test('a view gets only what it names', async () => {
   const o = JSON.parse(await f.$eval('pre', e => e.textContent!));
   assert.equal(o.net, 'closed'); assert.equal(o.up, 'closed'); assert.equal(o.n, 3);
 for (const k of ['other', 'disk', 'web']) assert.match(o[k], /this view names no reader|cannot read/); assert.match(o.change, /one SELECT/);
+});
+test('a view reads a table file and a Terraform folder, and says what is wrong with a file', async () => {
+  put('data/rooms.csv', 'room,desks\nNorth,4\nSouth,6\n'); put('infra/main.tf', 'resource "aws_vpc" "main" {\n  cidr = "10.0.0.0/16"\n}\n'); put('data/bad.json', '{ not json');
+  put('views/formats.view.tsx', HEAD + `import { read_csv, read_json } from '@openview/duckdb';\nimport { terraform } from '@openview/terraform';\nexport default defineView({ title: 'Formats', readers: { rooms: read_csv('../data/*.csv'), resources: terraform('../infra', 'resources') } }, function Formats() {
+    const a = useQuery(sql\`SELECT sum(desks)::INTEGER AS n FROM rooms\`), b = useQuery(sql\`SELECT address, file, line FROM resources\`);
+    return <pre>{JSON.stringify({ loading: a.loading || b.loading, says: a.error ?? b.error, n: a.rows[0]?.n, r: b.rows[0] })}</pre>; });`);
+  put('views/wrong.view.tsx', HEAD + `import { read_json } from '@openview/duckdb';\nexport default defineView({ title: 'Wrong', readers: { bad: read_json('../data/bad.json') } }, function Wrong() { const a = useQuery(sql\`SELECT * FROM bad\`); return <pre>{JSON.stringify({ loading: a.loading, says: a.error })}</pre>; });`);
+  const answer = async (view: string) => { const f = await frame(await open(view)); await f.waitForFunction(() => JSON.parse(document.querySelector('pre')!.textContent!).loading === false, { timeout: 5000 }); return JSON.parse(await f.$eval('pre', e => e.textContent!)); };
+  assert.deepEqual(await answer('/views/formats.view.tsx'), { loading: false, says: null, n: 10, r: { address: 'aws_vpc.main', file: '/infra/main.tf', line: 1 } });
+  assert.match((await answer('/views/wrong.view.tsx')).says, /read_json\(\) of \/data\/bad\.json/);
+});
+test('a GitOps repository is built once for all its tables, and again only when one of its files changes', async () => {
+  for (const [f, t] of Object.entries(GITOPS)) put('gitops/' + f, t);
+  put('views/shop.view.tsx', HEAD + `import { kubernetes } from '@openview/kubernetes';\nexport default defineView({ title: 'Shop', readers: { workloads: kubernetes('../gitops', 'workloads', { clusters: { prod: 'clusters/prod' } }), env: kubernetes('../gitops', 'env', { clusters: { prod: 'clusters/prod' } }) } }, function Shop() {
+    const a = useQuery(sql\`SELECT name, replicas FROM workloads ORDER BY name\`), b = useQuery(sql\`SELECT count(*)::INTEGER AS n FROM env\`);
+    return <pre>{JSON.stringify([a.error ?? b.error, ...a.rows.map(r => r.name + ' ' + r.replicas), b.rows[0]?.n])}</pre>; });`);
+  await browser.pages(); const p = await browser.newPage(); await p.evaluateOnNewDocument(() => { const post = Worker.prototype.postMessage; (globalThis as any).calls = []; Worker.prototype.postMessage = function (this: Worker, m: any, ...x: any[]) { if (m?.call) (globalThis as any).calls.push(m.call); return (post as any).call(this, m, ...x); }; });
+  await p.goto(`${server.url}/?view=/views/shop.view.tsx`);
+  const f = await frame(p), shows = (what: string) => f.waitForFunction(w => document.querySelector('pre')?.textContent === w, { timeout: 15_000 }, what), calls = () => p.evaluate(() => (globalThis as any).calls.join(' '));
+  await shows('[null,"api-api 3","web 2",4]');
+  assert.match(await says(p), /apps\/base\/far\.yaml: line 2: prod: the release far \(shop\) is not built/);
+  assert.equal(await calls(), 'load kustomize helm');
+  put('data/other.txt', 'not of the repository'); await new Promise(r => setTimeout(r, 600));
+  assert.equal(await calls(), 'load kustomize helm');
+  put('gitops/apps/prod/replicas.yaml', GITOPS['apps/prod/replicas.yaml'].replace('2', '5'));
+  await shows('[null,"api-api 3","web 5",4]');
 });
 test('a view shows a picture that its reader lists, and no other file', async () => {
   fs.mkdirSync(path.join(folder, 'data/pictures'), { recursive: true });

@@ -33,13 +33,14 @@ test('the views of the example, and software with the engine, have their types',
   try { run(process.execPath, path.join(ROOT, 'node_modules/typescript/bin/tsc'), '-p', '.'); } catch (e: any) { assert.fail(e.stdout); }
 });
 test('Node can load what runs in Node, and the command starts', async () => {
-  run(process.execPath, '--input-type=module', '-e', `for (const m of ['engine/compile', 'engine/declare', 'engine/address', 'react/framework', 'markdown', 'markdown/reader', 'files', 'files/reader', 'dreamteamer', 'dreamteamer/writer', 'dreamteamer/start', 'pane/outside']) await import('@openview/' + m);`);
+  run(process.execPath, '--input-type=module', '-e', `for (const m of ['engine/compile', 'engine/declare', 'engine/address', 'react/framework', 'markdown', 'markdown/reader', 'files', 'files/reader', 'duckdb', 'duckdb/reader', 'terraform', 'terraform/reader', 'kubernetes', 'kubernetes/reader', 'code', 'code/reader', 'dreamteamer', 'dreamteamer/writer', 'dreamteamer/start', 'pane/outside']) await import('@openview/' + m);`);
   assert.throws(() => run(at('node_modules/.bin/openview-dreamteamer')), (e: any) => /setup <browser> <folder>/.test(e.stderr));
 });
 test('a page with the installed engine draws the board', async () => {
   fs.mkdirSync(at('site/dist'), { recursive: true });
   await esbuild.build({ entryPoints: [at('page.ts')], bundle: true, format: 'esm', outfile: at('site/dist/page.js'), logLevel: 'error' });
-  for (const f of ['worker.js', 'duckdb.wasm', 'json.wasm']) fs.copyFileSync(at('node_modules/@openview/engine/' + f), at('site/dist/' + f));
+  for (const f of fs.readdirSync(at('node_modules/@openview/engine')).filter(f => f === 'worker.js' || f.endsWith('.wasm'))) fs.copyFileSync(at('node_modules/@openview/engine/' + f), at('site/dist/' + f));
+  for (const f of ['kubernetes.js', 'kubernetes.wasm.gz']) fs.copyFileSync(at('node_modules/@openview/kubernetes/' + f), at('site/dist/' + f));
   fs.copyFileSync(path.join(ROOT, 'apps/page/src/index.html'), at('site/dist/index.html'));
   fs.copyFileSync(path.join(ROOT, 'apps/page/serve.mjs'), at('site/serve.mjs'));
   const server = await (await import(pathToFileURL(at('site/serve.mjs')).href)).serve(folder), browser = await puppeteer.launch({ executablePath: CHROME, headless: true });

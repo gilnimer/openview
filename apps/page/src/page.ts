@@ -2,6 +2,11 @@
 import { startEngine, type Files, type Opened } from '@openview/engine';
 import { fromAddress, toAddress } from '@openview/engine/address';
 import { react } from '@openview/react/framework';
+import { PARTS } from '@openview/engine/parts';
+import { code } from '@openview/code/reader';
+import { duckdb } from '@openview/duckdb/reader';
+import { kubernetes } from '@openview/kubernetes/reader';
+import { terraform } from '@openview/terraform/reader';
 import { files as listed } from '@openview/files/reader';
 import { markdown } from '@openview/markdown/reader';
 
@@ -15,7 +20,9 @@ const files: Files = {
 const bytes = async (url: string) => new Uint8Array(await (await fetch(url)).arrayBuffer());
 const [worker, wasm, json] = await Promise.all([fetch('/worker.js').then(r => r.text()), bytes('/duckdb.wasm'), bytes('/json.wasm')]);
 
-const engine = await startEngine({ host: 'page', frameworks: [react], readers: [markdown, listed], assets: { worker, wasm, json } });
+const parts = Object.fromEntries(await Promise.all(PARTS.map(async p => [p, await bytes(`/${p}.wasm`)] as const)));
+
+const engine = await startEngine({ host: 'page', frameworks: [react], readers: [markdown, listed, duckdb, terraform, kubernetes, code], assets: { worker, wasm, json, parts }, programs: { kubernetes: async () => ({ worker: await (await fetch('/kubernetes.js')).text(), wasm: await bytes('/kubernetes.wasm.gz') }) } });
 const element = document.getElementById('view')!;
 let shown: (Opened & { file: string }) | null = null;
 

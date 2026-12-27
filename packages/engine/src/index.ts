@@ -1,9 +1,9 @@
 // The engine: it opens a view in an element, answers its questions from the files, and gives it nothing it did not name.
 import { compile, type Compiled } from './compile.ts';
-import { startDatabase, type Database } from './database.ts';
+import { startDatabase, type Assets, type Database } from './database.ts';
 import { frameText } from './frame.ts';
 import { folderOf, resolve } from './paths.ts';
-import type { Change, Files, Framework, Gap, Look, Reader, ReaderCall, Rows, Writer, Writes } from './types.ts';
+import type { Change, Files, Framework, Gap, Look, FromDuckDB, Program, Programs, Reader, ReaderCall, Rows, Writer, Writes } from './types.ts';
 
 export type * from './types.ts';
 
@@ -16,8 +16,11 @@ export type EngineOptions = {
   readers: Reader[];
   /** what views may change files with. Without this, every view opens and none can change a file */
   writers?: Writer[];
-  /** the database, from this package's dist folder: worker.js, duckdb.wasm and json.wasm */
-  assets: { worker: string; wasm: Uint8Array; json: Uint8Array };
+  /** the database, from this package's dist folder: worker.js, duckdb.wasm and json.wasm. `parts` are the formats that DuckDB
+   *  keeps apart, by name: excel.wasm is `excel`. Without one, a view that needs it says so */
+  assets: Assets;
+  /** the programs that some readers need, by name: `kubernetes` for @openview/kubernetes. Without one, a view that needs it says so */
+  programs?: Programs;
   /** for a page whose policy lets only marked scripts run: the mark */
   nonce?: string;
 };
@@ -32,10 +35,13 @@ export type OpenOptions = {
   /** the view asked to open another view. Without this, the engine says that this software cannot */
   onOpen?(view: { file: string; values: Record<string, unknown> }): void;
   onState?(state: State): void;
+  /** for software with keys of its own, which gets none while the view has the focus: a key that a person pressed there, and that the view did not use */
+  onKey?(key: Key): void;
   /** what a person allowed before, as onAllow gave it. The engine asks before the first change of all else */
   allowed?: string[];
   onAllow?(what: string): void;
 };
+export type Key = { type: 'keydown' | 'keyup'; key: string; code: string; keyCode: number; shiftKey: boolean; altKey: boolean; ctrlKey: boolean; metaKey: boolean; repeat: boolean };
 export type State = { is: 'opening' } | { is: 'drawn'; title: string; gaps: Gap[] } | { is: 'failed'; says: string };
 export type Opened = {
   look(l: Look): void;
@@ -46,8 +52,13 @@ export type Engine = { open(o: OpenOptions): Opened; close(): Promise<void> };
 
 export async function startEngine(o: EngineOptions): Promise<Engine> {
   if (!o.host) throw new Error('startEngine needs host: the name of the software that shows the views');
-  const database = await startDatabase(o.assets);
-  return { open: view => open(view, o, database), close: () => database.close() };
+  const database = await startDatabase(o.assets), programs = new Map<string, Promise<Program>>();
+  const program = (name: string) => {
+    if (!o.programs || !Object.hasOwn(o.programs, name)) return Promise.reject(new Error(`This reader needs the program ${name}, and this software does not have it`));
+    if (!programs.has(name)) programs.set(name, o.programs[name]());
+    return programs.get(name)!;
+  };
+  return { open: view => open(view, o, database, program), close: () => database.close() };
 }
 
 const CSS = `.ov{display:flex;flex-direction:column;min-height:0}.ov>iframe{flex:1;min-height:0;width:100%;border:0;display:block}
@@ -55,15 +66,15 @@ const CSS = `.ov{display:flex;flex-direction:column;min-height:0}.ov>iframe{flex
 .ov-says.bad{border-color:#cf222e;background:color-mix(in srgb,#cf222e 14%,transparent)}.ov-says summary{cursor:pointer}.ov-says ul{margin:4px 0 0;padding-left:18px}
 .ov-ask{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center}.ov-ask span{flex:1 1 40ch}.ov-ask button{font:inherit;padding:3px 14px;border-radius:6px;border:1px solid currentColor;background:transparent;color:inherit;cursor:pointer}.ov-ask button:disabled{opacity:.5}`;
 
-function open(o: OpenOptions, engine: EngineOptions, database: Database): Opened {
+function open(o: OpenOptions, engine: EngineOptions, database: Database, program: (name: string) => Promise<Program>): Opened {
   if (!document.getElementById('ov-css')) { const s = document.createElement('style'); s.id = 'ov-css'; s.textContent = CSS; document.head.append(s); }
   const { element, files, file } = o;
   let values = o.values ?? {};
   let look = o.look;
   element.classList.add('ov');
-  let frame: HTMLIFrameElement | null = null, made: Compiled | null = null, turn = 0, title = '', drawn = false;
-  let tables = new Map<string, Promise<Rows>>();
-  let gaps = new Map<string, Gap>();
+  let frame: HTMLIFrameElement | null = null, made: Compiled | null = null, turn = 0, title = '', drawn = false, keys: MessagePort | null = null;
+  let tables = new Map<string, Promise<Rows | FromDuckDB>>();
+  let gaps = new Map<string, Gap>(), onces = new Map<string, Promise<any>>();
   const allowed = new Set(o.allowed), refused = new Set<string>();
   let ready = new Map<string, Promise<unknown>>(), asked = new Map<string, Promise<void>>();
 
@@ -90,20 +101,22 @@ function open(o: OpenOptions, engine: EngineOptions, database: Database): Opened
       if (mine !== turn) return;
       const own = c.views.get(file)!, not = missing(c);
       if (not.length) throw new Error(`This view needs ${not.map(([k, what]) => `${k}: ${what}`).join(', and ')}. Open it from a view that gives it.`);
-      made = c; title = own.title; drawn = false; tables = new Map(); gaps = new Map(); ready = new Map(); asked = new Map();
+      made = c; title = own.title; drawn = false; tables = new Map(); gaps = new Map(); onces = new Map(); ready = new Map(); asked = new Map();
+      keys?.close(); keys = null;
       frame = document.createElement('iframe');
       frame.setAttribute('sandbox', 'allow-scripts');
       frame.title = title;
-      frame.srcdoc = frameText({ host: engine.host, framework: c.framework.script, view: c.script, look, nonce: engine.nonce, start: { file, values } });
+      frame.srcdoc = frameText({ host: engine.host, framework: c.framework.script, view: c.script, look, nonce: engine.nonce, keys: !!o.onKey, start: { file, values } });
       notes.replaceChildren();
       element.replaceChildren(frame, notes);
     } catch (e: any) { if (mine === turn) { made = null; fail(e.message); } }
   }
 
+  const once = <T>(key: string, make: () => Promise<T>): Promise<T> => { if (!onces.has(key)) onces.set(key, make()); return onces.get(key)!; };
   /** The rows of one reader of a view, read once until a file changes. */
-  function rowsOf(view: string, s: ReaderCall): Promise<Rows> {
+  function rowsOf(view: string, s: ReaderCall): Promise<Rows | FromDuckDB> {
     const folder = folderOf(view), key = JSON.stringify([folder, s]);
-    if (!tables.has(key)) tables.set(key, engine.readers.find(r => r.name === s.reader)!.read[s.call]({ files, path: written => resolve(folder, written) }, ...s.args)
+    if (!tables.has(key)) tables.set(key, engine.readers.find(r => r.name === s.reader)!.read[s.call]({ files, path: written => resolve(folder, written), once: (k, make) => once(s.reader + k, make), program }, ...s.args)
       .then(r => { for (const g of r.gaps) gaps.set(g.file + g.says, g); showGaps(); return r; }));
     return tables.get(key)!;
   }
@@ -111,16 +124,18 @@ function open(o: OpenOptions, engine: EngineOptions, database: Database): Opened
   async function answer(view: unknown, sql: string, given: Record<string, unknown>) {
     const named = made?.views.get(String(view));
     if (!named) throw new Error(`${view} is not a part of this view`);
-    const over: Record<string, Rows> = {};
+    const over: Record<string, Rows | FromDuckDB> = {};
     for (const [k, s] of Object.entries(named.readers)) over[k] = await rowsOf(String(view), s);
     return database.ask(sql, given, over);
   }
 
-  /** The bytes of a file, for a picture or a video. Only of a file that a reader of this view lists in its column `file`. */
+  /** The bytes of a file, for a picture or a video. Only of a file that a reader of this view lists in its column `file`, or that DuckDB reads for it. */
   async function bytes(view: string, at: string) {
     const named = made?.views.get(view);
     if (!named) throw new Error(`${view} is not a part of this view`);
-    for (const s of Object.values(named.readers)) if ((await rowsOf(view, s)).rows.some(r => r.file === at)) {
+    for (const s of Object.values(named.readers)) {
+      const r = await rowsOf(view, s);
+      if (!('rows' in r ? r.rows : r.files).some(x => x.file === at)) continue;
       const b = await files.bytes(at);
       if (!b) throw new Error(`there is no file ${at}`);
       return b;
@@ -187,6 +202,8 @@ function open(o: OpenOptions, engine: EngineOptions, database: Database): Opened
       else if (!o.onOpen) say('This software cannot open another view from here.');
       else o.onOpen({ file: m.view, values: m.values ?? {} });
     }
+    // the first one comes from the engine's own code in the frame, before the view runs. Another one is of the view: no
+    else if (m.is === 'keys') { if (!keys && o.onKey && e.ports[0]) { keys = e.ports[0]; keys.onmessage = k => { if (frame && document.activeElement === frame) o.onKey!(k.data); }; } }
     else if (m.is === 'drawn') { drawn = true; o.onState?.({ is: 'drawn', title, gaps: [...gaps.values()] }); }
     // only the view that was opened names the place: a view inside it does not
     else if (m.is === 'title') {
@@ -201,7 +218,7 @@ function open(o: OpenOptions, engine: EngineOptions, database: Database): Opened
 
   const stop = files.watch?.(changed => {
     if (!made || changed.some(f => made!.files.has(f))) { draw(); return; }
-    tables = new Map(); gaps = new Map(); showGaps();
+    tables = new Map(); gaps = new Map(); onces = new Map(); showGaps();
     database.forget().then(() => send({ is: 'changed' }));
   });
   draw();
@@ -212,5 +229,5 @@ function open(o: OpenOptions, engine: EngineOptions, database: Database): Opened
     for (const e of notes.querySelectorAll('.ov-says:not(.ov-ask)')) if (e.tagName === 'P') e.remove();   // it was said about the values before
     send({ is: 'given', values });
   };
-  return { give, look(l) { look = l; send({ is: 'look', look: l }); }, close() { turn++; frame = null; removeEventListener('message', hear); stop?.(); element.replaceChildren(); element.classList.remove('ov'); } };
+  return { give, look(l) { look = l; send({ is: 'look', look: l }); }, close() { turn++; frame = null; keys?.close(); removeEventListener('message', hear); stop?.(); element.replaceChildren(); element.classList.remove('ov'); } };
 }

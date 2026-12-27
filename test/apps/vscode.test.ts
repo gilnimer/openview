@@ -6,7 +6,7 @@ import net from 'node:net';
 import path from 'node:path';
 import test, { after, before } from 'node:test';
 import puppeteer, { type Browser, type Page } from 'puppeteer-core';
-import { ROOT, changes, drawing, example, media, sameBoard, text, until } from './example.ts';
+import { ROOT, changes, drawing, example, media, sameBoard, text, until, wait } from './example.ts';
 
 const VSCODE = process.env.VSCODE ?? '/Applications/Visual Studio Code.app/Contents/MacOS/Code';
 const { r, tasks, folder, put, remove } = example();
@@ -35,19 +35,19 @@ test('the board opens in place of the code, in the colours of the theme', async 
 test('a filter asks again, and a click opens a task in a tab of its own', async () => {
   const f = await drawing(frames, 'done 2');
   await f.select('select', path.join(tasks, 'data/people/omar.person.md'));
-  await until('the filter', async () => (await f.$$('.board button')).length === 2);
-  await f.evaluate(() => (document.querySelector('.board button') as HTMLElement).click());
-  assert.match(await text(await drawing(frames, 'to-do · omar ·')), /to-do · omar · 2027-01-12/);
+  await until('the filter', async () => (await f.$$('[data-slot=card] button')).length === 2);
+  await f.evaluate(() => (document.querySelector('[data-slot=card] button') as HTMLElement).click());
+  assert.match(await text(await drawing(frames, 'to-do omar 2027')), /to-do\s+omar\s+2027-01-12/);
   // each tab has the title of what it shows
   await until('two tabs', () => window.evaluate(() => { const t = [...document.querySelectorAll('.tab')].map(e => e.textContent?.trim()); return t.includes('Office move') && t.includes('Move the two servers'); }));
 });
 test('a changed file is drawn again', async () => {
-  const f = await drawing(frames, 'Office move Everyone');
+  const f = await drawing(frames, 'Everyone Dana');
   await f.select('select', '');
   put('data/tasks/plant-tree.task.md', t => t.replace('to-do', 'done'));
   await drawing(frames, 'done 3');
 });
-test('a picture shows, a film plays, and the view knows its host', async () => {
+test('a picture shows, a film plays, each format gives its rows, and the view knows its host', async () => {
   await tab('media.view.tsx');
   await media(frames, 'vscode');
 });
@@ -92,10 +92,10 @@ test('one key switches between the view and its code, in the same tab', async ()
 test('a second task takes the place of the first in its tab, and Back returns to it', async () => {
   const pick = async (n: number) => {
     await tab('board.view.tsx');
-    const f = await drawing(frames, 'Office move Everyone');
-    return until('a task on the board', () => f.evaluate(i => { const b = document.querySelectorAll<HTMLElement>('.board button')[i]; b?.click(); return b?.innerText.split('\n')[0]; }, n));
+    const f = await drawing(frames, 'Everyone Dana');
+    return until('a task on the board', () => f.evaluate(i => { const b = document.querySelectorAll<HTMLElement>('[data-slot=card] button')[i]; b?.click(); return b?.innerText; }, n));
   };
-  const task = (title: string) => until(`the task ${title}`, async () => { for (const f of frames()) if (await f.evaluate(t => document.querySelector('main.page > h1')?.textContent === t, title).catch(() => false)) return true; }, 6000);
+  const task = (title: string) => until(`the task ${title}`, async () => { for (const f of frames()) if (await f.evaluate(t => document.querySelector('main h1')?.textContent === t, title).catch(() => false)) return true; }, 6000);
   const first = await pick(0); await task(first);
   const second = await pick(1); await task(second);
   assert.notEqual(first, second);
@@ -138,4 +138,26 @@ test('a view reads all the folders that are open in the window, and nothing outs
   await drawing(frames, 'later: 1');
   fs.writeFileSync(all, view('..'));
   assert.match(await text(await drawing(frames, 'is outside the open')), /is outside the open folders records, second/);
+});
+test('VS Code gets the keys that a person presses in a view, not those that the view makes, and the focus comes back', async () => {
+  const at = path.join(folder, 'second/keys.view.tsx'), env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(VSCODE_|ELECTRON_)/.test(k)));
+  const P = `{ key: 'p', code: 'KeyP', keyCode: 80, metaKey: true, ctrlKey: true, bubbles: true }`;
+  fs.writeFileSync(at, `import { defineView } from '@openview/react';\nexport default defineView({ title: 'Keys' }, function Keys() { return <main><input defaultValue="one" onKeyDown={e => { if (e.key === 'j') e.preventDefault(); }} /><button onClick={() => { for (const type of ['keydown', 'keyup']) document.body.dispatchEvent(new KeyboardEvent(type, ${P} as any)); const c = new MessageChannel(); parent.postMessage({ openview: 1, is: 'keys' }, '*', [c.port2]); c.port1.postMessage({ type: 'keydown', ...${P} }); }}>press</button></main>; });`);
+  spawn(VSCODE, [`--user-data-dir=${path.join(folder, 'u')}`, `--extensions-dir=${path.join(folder, 'x')}`, '--reuse-window', at], { env, stdio: 'ignore' });
+  await tab('keys.view.tsx');
+  const f = await drawing(frames, 'press', 20_000), field = () => f.$eval('input', e => e.value), main = process.platform === 'darwin' ? 'Meta' : 'Control';
+  const press = async (...keys: any[]) => { for (const k of keys) await window.keyboard.down(k); for (const k of keys.reverse()) await window.keyboard.up(k); };
+  const asks = () => window.evaluate(() => { const q = document.querySelector<HTMLElement>('.quick-input-widget'); return !!q && q.style.display !== 'none'; });
+  const side = () => window.evaluate(() => document.querySelector('.part.sidebar')!.getBoundingClientRect().width > 0), before = await side();
+  await f.click('button'); await wait(500);
+  assert.equal(await asks(), false, 'a key that the view makes');
+  await f.click('input');
+  await press(main, 'KeyP'); await until('the list of files', asks, 3000);
+  await window.keyboard.press('Escape');
+  await until('the focus in the field', () => f.evaluate(() => document.hasFocus() && document.activeElement!.tagName === 'INPUT'), 3000);
+  await press(main, 'KeyJ'); await press(main, 'KeyB'); await until('the side bar', async () => (await side()) !== before, 3000);
+  await f.click('input');
+  await press(main, 'KeyA'); await window.keyboard.type('two'); await until('all selected, then typed', async () => (await field()) === 'two', 3000);
+  await press(main, 'KeyZ'); await until('undo', async () => (await field()) !== 'two', 3000);
+  await press(main, 'KeyB'); await until('the side bar again', async () => (await side()) === before, 3000);
 });

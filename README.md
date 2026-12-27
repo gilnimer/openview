@@ -15,9 +15,40 @@ An open view is a file that draws other files, in the form that fits your questi
 
 ![The board of the example, in VS Code](media/vscode.png)
 
-## Try it
+## Install it
 
-The first engine is here, and it is young. You need Node 24 and Chrome.
+### With an agent
+
+Give this to Claude Code, or to another agent, in the folder of a project that has views:
+
+```
+Download https://raw.githubusercontent.com/gilnimer/openview/main/SETUP.md with curl, and follow it for this folder.
+```
+
+It asks where you want to open the views, in VS Code, in Chrome or in both. It installs what you choose, tells you which clicks are yours, and opens a view.
+
+To send a project with views to someone, send them this, with your repository and branch:
+
+```
+Clone <repository>, branch <branch>. Then download https://raw.githubusercontent.com/gilnimer/openview/main/SETUP.md with curl, and follow it for that folder.
+```
+
+### By hand
+
+Both files are in the [newest release](https://github.com/gilnimer/openview/releases/latest).
+
+- **VS Code:** `code --install-extension openview.vsix`. Then right-click a `.view.tsx` file, and *Open With… → Open View*. The *Open View* icon at the side lists every view in the open folder, and below each one the views it is made of. ⌘⇧V (Ctrl+Shift+V) switches between a view and its code.
+- **Chrome:** unzip `openview-chrome.zip` into a folder that stays. Go to `chrome://extensions`, turn on *Developer mode*, and load that folder with *Load unpacked*. In the details of the extension, turn on *Allow access to file URLs*. Then drag a `.view.tsx` file into Chrome. It asks which folder the view may read.
+
+## Write a view
+
+[`@openview/react`](packages/react) says how, with a first view to copy. An agent can write one too: [its instructions](packages/react/AGENTS.md) come with that package. Tell it which files to draw, and what you want to know.
+
+## Try the example
+
+[The example](examples/records) is an office move: its tasks, [a board](examples/records/views/board.view.tsx) that draws them, and [a table](examples/records/views/tasks.view.tsx) that can also change them. Open both, and a change in the table moves the card on the board. Its components are from [shadcn/ui](https://ui.shadcn.com).
+
+You need Node 24 and Chrome.
 
 ```sh
 npm install
@@ -25,17 +56,7 @@ npm run example    # prints an address: open it in a browser
 npm test
 ```
 
-## Open the same file in VS Code and in Chrome
-
-```sh
-npm run package                                                # builds both extensions
-code --install-extension apps/vscode/dist/openview.vsix
-```
-
-- **VS Code:** open this folder and click [`examples/records/views/board.view.tsx`](examples/records/views/board.view.tsx). For your own folders, right-click a `.view.tsx` file, then *Open With… → Open View*. The *Open View* icon at the side lists every view in the open folder, and below each one the views it is made of. ⌘⇧V (Ctrl+Shift+V) switches between a view and its code.
-- **Chrome:** go to `chrome://extensions`, turn on *Developer mode*, and load `apps/chrome/dist` with *Load unpacked*. In the details of the extension, turn on *Allow access to file URLs*. Then drag the same file into Chrome. It asks which folder the view may read.
-
-`npm run test:apps` does this in both programs. It needs VS Code, and Chromium from Playwright.
+`npm run package` builds both extensions from this folder: `apps/vscode/dist/openview.vsix` and `apps/chrome/dist`. `npm run test:apps` tests them in both programs. It needs VS Code, and Chromium from Playwright.
 
 ## Go from view to view
 
@@ -80,14 +101,15 @@ Before the first change, Open View asks if this view may change `tasks`. The wri
 - **Chrome:** Chrome starts a command only after a setup. Do this one time, and name the folders that may change:
 
   ```sh
-  node packages/dreamteamer/dist/openview-dreamteamer.mjs setup chrome examples/records
+  npm install --global @openview/dreamteamer
+  openview-dreamteamer setup chrome /path/to/project
   ```
 
-  It prints the two files that it wrote. Run it again to name other folders, or when you move this folder or change your Node. `remove chrome` takes it back.
+  It prints the two files that it wrote. Run it again to name other folders, or when you change your Node. `openview-dreamteamer remove chrome` takes it back.
 
 The command runs the dreamteamer that is installed in the project, so name only projects that you trust. It does not work on Windows yet.
 
-[The example](examples/records) is an office move: its tasks, [a board](examples/records/views/board.view.tsx) that draws them, and [a table](examples/records/views/tasks.view.tsx) that can also change them. Open both, and a change in the table moves the card on the board.
+## What is here
 
 | folder | what it is |
 |---|---|
@@ -100,6 +122,9 @@ The command runs the dreamteamer that is installed in the project, so name only 
 | [`apps/page`](apps/page) | A plain web page with [the engine inside](apps/page/src/page.ts). |
 | [`apps/vscode`](apps/vscode) | The VS Code extension. |
 | [`apps/chrome`](apps/chrome) | The Chrome extension. |
+| [`examples/records`](examples/records) | The example. |
+
+An agent that works in this repository begins with [AGENTS.md](AGENTS.md).
 
 ## Versions
 
