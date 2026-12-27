@@ -5,7 +5,7 @@ Seven tasks and three people, each a Markdown file in [`data`](data), and three 
 | view | what it shows |
 |---|---|
 | [`board.view.tsx`](views/board.view.tsx) | The tasks as cards, by status. A click opens one. |
-| [`tasks.view.tsx`](views/tasks.view.tsx) | The tasks as a table. Change who does a task and how far it is. |
+| [`tasks.view.tsx`](views/tasks.view.tsx) | The tasks as a table. Change who does a task and how far it is, or add a task. |
 | [`task.view.tsx`](views/task.view.tsx) | One task. The board opens it. |
 
 In the main folder, `npm install` and `npm run example` show the board in a browser. The table can change files in VS Code and Chrome.

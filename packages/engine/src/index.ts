@@ -3,7 +3,7 @@ import { compile, type Compiled } from './compile.ts';
 import { startDatabase, type Assets, type Database } from './database.ts';
 import { frameText } from './frame.ts';
 import { folderOf, resolve } from './paths.ts';
-import type { Change, Files, Framework, Gap, Look, FromDuckDB, Program, Programs, Reader, ReaderCall, Rows, Writer, Writes } from './types.ts';
+import type { Change, Fields, Files, Framework, Gap, Look, FromDuckDB, Program, Programs, Reader, ReaderCall, Rows, Writer, Writes } from './types.ts';
 
 export type * from './types.ts';
 
@@ -142,50 +142,61 @@ function open(o: OpenOptions, engine: EngineOptions, database: Database, program
     }
     throw new Error(`no reader of this view lists the file ${at}`);
   }
-  /** One of the `writers` that a view names. `what` says which view, and what it can change. */
-  function writerOf(view: string, name: string): { what: string; writes: Writes } {
+  /** One of the `writers` that a view names. `what` says which view, and what it can change or make: a person allows each apart. */
+  function writerOf(view: string, name: string, make = false): { what: string; writes: Writes } {
     const c = made?.views.get(view)?.writers[name];
     if (!c) throw new Error(`this view names no writer ${name}`);
     const writer = engine.writers?.find(w => w.name === c.writer);
     if (!writer) throw new Error(`This software cannot change files with ${c.writer}`);
-    const what = JSON.stringify([view, name, c]);
-    if (refused.has(what)) throw new Error(`You did not allow this view to change ${name}. Open the view again to answer again`);
+    const what = JSON.stringify([view, name, c, ...(make ? ['create'] : [])]);
+    if (refused.has(what)) throw new Error(`You did not allow this view to ${does(name, make)}. Open the view again to answer again`);
     return { what, writes: writer.write[c.call]({ path: written => resolve(folderOf(view), written) }, ...c.args) };
   }
+  const does = (name: string, make: boolean) => (make ? `make new files in ${name}` : `change ${name}`);
   async function isReady(view: string, name: string) {
     const { what, writes } = writerOf(view, name);
     if (!ready.has(what)) ready.set(what, writes.ready());
     await ready.get(what);
   }
   /** Asks the person, outside the frame, so that a view cannot answer for them. */
-  function allow(view: string, name: string, what: string): Promise<void> {
+  function allow(view: string, name: string, what: string, make: boolean): Promise<void> {
     if (allowed.has(what)) return Promise.resolve();
     if (!asked.has(what)) asked.set(what, new Promise((ok, no) => {
       const own = made!.views.get(view)!, box = document.createElement('div'), text = document.createElement('span');
       const button = (label: string, f: () => void) => { const b = document.createElement('button'); b.textContent = label; b.disabled = true; setTimeout(() => { b.disabled = false; }, 600); b.onclick = () => { box.remove(); asked.delete(what); f(); }; return b; };   // not at once: a click that was meant for the view must not land here
       box.className = 'ov-says ov-ask'; box.setAttribute('role', 'alertdialog'); box.setAttribute('aria-label', 'May this view change files?');
-      text.textContent = `May the view “${own.title}” change ${name}? It can then change them at any time that it is open. View: ${view}. It writes with ${own.writers[name].writer}: ${own.writers[name].args.map(a => (typeof a === 'string' ? a : JSON.stringify(a))).join(', ')}`;
-      box.append(text, button('Allow', () => { allowed.add(what); o.onAllow?.(what); ok(); }), button('No', () => { refused.add(what); no(new Error(`You did not allow this view to change ${name}`)); }));
+      text.textContent = `May the view “${own.title}” ${does(name, make)}? It can then ${make ? 'make' : 'change'} them at any time that it is open. View: ${view}. It writes with ${own.writers[name].writer}: ${own.writers[name].args.map(a => (typeof a === 'string' ? a : JSON.stringify(a))).join(', ')}`;
+      box.append(text, button('Allow', () => { allowed.add(what); o.onAllow?.(what); ok(); }), button('No', () => { refused.add(what); no(new Error(`You did not allow this view to ${does(name, make)}`)); }));
       notes.append(box);
     }));
     return asked.get(what)!;
   }
   /** A change that a view asks for. The view gets the answer, and the engine shows a refusal: a view cannot hide it. */
-  async function mutate(view: string, name: string, at: unknown, change: Change) {
+  async function write<T>(view: string, name: string, make: boolean, work: (writes: Writes, allowed: () => Promise<void>) => Promise<T>): Promise<T> {
     notes.querySelector('.ov-refused')?.remove();
     try {
-      const { what, writes } = writerOf(view, name), fields = change && typeof change === 'object' ? Object.entries(change) : [];
-      if (typeof at !== 'string') throw new Error('a change names the file of a row');
-      if (!fields.length) throw new Error('a change names one field or more: { status: { from: …, to: … } }');
-      for (const [k, v] of fields) if (v?.from === undefined || v?.to === undefined) throw new Error(`${k} needs from, the value that the view showed, and to, the new one. An empty field is null`);
-      await allow(view, name, what);
-      await writes.mutate(at, change);
+      const { what, writes } = writerOf(view, name, make);
+      return await work(writes, () => allow(view, name, what, make));
     } catch (e: any) {
       ready = new Map();   // the reason can be that it is not ready any more
       say(`${name} did not change: ${e.message}`, true); notes.lastElementChild!.classList.add('ov-refused');
       throw e;
     }
   }
+  const mutate = (view: string, name: string, at: unknown, change: Change) => write(view, name, false, async (writes, allowed) => {
+    const fields = change && typeof change === 'object' ? Object.entries(change) : [];
+    if (typeof at !== 'string') throw new Error('a change names the file of a row');
+    if (!fields.length) throw new Error('a change names one field or more: { status: { from: …, to: … } }');
+    for (const [k, v] of fields) if (v?.from === undefined || v?.to === undefined) throw new Error(`${k} needs from, the value that the view showed, and to, the new one. An empty field is null`);
+    await allowed();
+    await writes.mutate(at, change);
+  });
+  const create = (view: string, name: string, fields: Fields) => write(view, name, true, async (writes, allowed) => {
+    if (!writes.create) throw new Error(`${made!.views.get(view)!.writers[name].writer} cannot make new files`);
+    if (!fields || typeof fields !== 'object' || Array.isArray(fields) || !Object.values(fields).some(v => v != null && v !== '')) throw new Error('a new file needs one field or more: { title: … }');
+    await allowed();
+    return (await writes.create(fields)).file;
+  });
 
   const send = (m: Record<string, unknown>) => frame?.contentWindow?.postMessage({ openview: 1, ...m }, '*');
   function hear(e: MessageEvent) {
@@ -193,9 +204,9 @@ function open(o: OpenOptions, engine: EngineOptions, database: Database, program
     if (!frame || e.source !== frame.contentWindow || m?.openview !== 1) return;
     if (m.is === 'question') answer(m.view, String(m.sql), m.values ?? {}).then(r => send({ is: 'rows', id: m.id, ...r }), x => send({ is: 'rows', id: m.id, failed: String(x.message ?? x) }));
     else if (m.is === 'file') bytes(String(m.view), String(m.file)).then(b => send({ is: 'done', id: m.id, value: b }), x => send({ is: 'done', id: m.id, failed: String(x.message ?? x) }));
-    else if (m.is === 'ready' || m.is === 'mutate') {
-      const from = frame, end = (failed?: string) => { if (frame === from) send({ is: 'done', id: m.id, failed }); };   // after a new drawing, nobody waits
-      (m.is === 'ready' ? isReady(String(m.view), String(m.writer)) : mutate(String(m.view), String(m.writer), m.file, m.change)).then(() => end(), x => end(String(x.message ?? x)));
+    else if (m.is === 'ready' || m.is === 'mutate' || m.is === 'create') {
+      const from = frame, view = String(m.view), name = String(m.writer), end = (a: { failed?: string; value?: unknown }) => { if (frame === from) send({ is: 'done', id: m.id, ...a }); };   // after a new drawing, nobody waits
+      (m.is === 'ready' ? isReady(view, name) : m.is === 'mutate' ? mutate(view, name, m.file, m.change) : create(view, name, m.fields)).then(value => end({ value }), x => end({ failed: String(x.message ?? x) }));
     }
     else if (m.is === 'open') {
       if (!made?.views.has(m.view)) say(`The view asked to open ${m.view}, and it does not import that view.`, true);

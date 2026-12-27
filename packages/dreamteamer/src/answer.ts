@@ -1,4 +1,5 @@
-// Runs in Node. It changes a record with `store.set` of the project's own dreamteamer, and never writes a file itself.
+// Runs in Node. It changes a record with `store.set` of the project's own dreamteamer, makes one with `store.add`, and
+// never writes a file itself.
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
@@ -13,10 +14,11 @@ const time = (v: unknown) => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}([ T]\
 /** No field, null and an empty text are the same. */
 const same = (a: unknown, b: unknown) => plain(a) === plain(b) || time(a) === time(b);
 
-/** Does what the message asks, in a project that is inside one of `folders`. Throws a sentence when it refuses. */
-export async function answer(m: Message, folders: string[]): Promise<void> {
+/** Does what the message asks, in a project that is inside one of `folders`. Gives the file that it made, if it made one.
+ *  Throws a sentence when it refuses. */
+export async function answer(m: Message, folders: string[]): Promise<string | undefined> {
   if (process.platform === 'win32') throw new Error('the dreamteamer writer does not work on Windows yet');
-  if ((m?.is !== 'ready' && m?.is !== 'mutate') || typeof m.folder !== 'string') throw new Error('the message is not one that this writer knows');
+  if (!['ready', 'mutate', 'create'].includes(m?.is) || typeof m.folder !== 'string') throw new Error('the message is not one that this writer knows');
   const folder = real(m.folder), top = folders.map(real).find(f => isIn(folder, f));
   if (!top) throw new Error(`${m.folder} is not in a folder that this writer may change. It may change: ${folders.join(', ') || 'none'}`);
 
@@ -36,6 +38,22 @@ export async function answer(m: Message, folders: string[]): Promise<void> {
   if (!collection) throw new Error(`${m.folder} is not the folder of a collection of ${root}`);
   store.writableDescriptor(collection);
   if (m.is === 'ready') return;
+  const lock = store.withWriteLock;
+  if (typeof lock !== 'function') throw new Error(`the dreamteamer of ${root} has no withWriteLock, and this writer needs it`);
+  /** Looks one time more when dreamteamer has the lock and did not write yet: another program can write before that. */
+  const lookFirst = (look: () => void) => { let looked = false; store.withWriteLock = (write: () => unknown) => lock.call(store, () => { if (!looked) look(); looked = true; return write(); }); };
+
+  if (m.is === 'create') {
+    const fields = m.fields && typeof m.fields === 'object' && !Array.isArray(m.fields) ? Object.fromEntries(Object.entries(m.fields).filter(([, v]) => v != null && v !== '')) : {};
+    if (!Object.keys(fields).length) throw new Error('the message has no fields');
+    // `add` looks if there is such a record before it has the lock, and would then write over one that is new
+    let to = '';
+    const filePath = store.filePath;
+    store.filePath = (...a: unknown[]) => (to = filePath.apply(store, a));
+    lookFirst(() => { if (!to || fs.existsSync(to)) throw new Error('a record with this name was made at the same moment. Nothing was written'); });
+    const { file } = store.add(collection, fields);
+    return isIn(file, folder) ? path.join(m.folder, path.relative(folder, file)) : file;   // the folder as the view knows it, also when it is a link
+  }
 
   if (typeof m.file !== 'string' || !m.change || typeof m.change !== 'object' || !Object.keys(m.change).length) throw new Error('the message has no file or no change');
   const file = real(m.file), id = [...(store.ids(collection) as Map<string, string>)].find(([, f]) => path.basename(f) === path.basename(file) && real(f) === file)?.[0];
@@ -47,13 +65,6 @@ export async function answer(m: Message, folders: string[]): Promise<void> {
     if (v?.from === undefined || v?.to === undefined) throw new Error(`the change of ${field} needs from and to`);
     if (!same(fields[field], v.from)) throw new Error(`${field} is ${plain(fields[field])} in the file now, and the view showed ${plain(v.from)}. Nothing was written`);
   }
-  const lock = store.withWriteLock;
-  if (typeof lock !== 'function') throw new Error(`the dreamteamer of ${root} has no withWriteLock, and this writer needs it`);
-  let looked = false;
-  store.withWriteLock = (write: () => unknown) => lock.call(store, () => {
-    if (!looked && fs.readFileSync(file, 'utf8') !== before) throw new Error('the file changed at the same moment. Nothing was written');
-    looked = true;
-    return write();
-  });
+  lookFirst(() => { if (fs.readFileSync(file, 'utf8') !== before) throw new Error('the file changed at the same moment. Nothing was written'); });
   store.set(collection, id, Object.fromEntries(Object.entries(m.change).map(([k, v]) => [k, v.to])));
 }

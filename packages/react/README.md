@@ -29,7 +29,7 @@ Open the file in VS Code or Chrome with [the Open View extension](https://github
 | `defineView` | makes a view, and names its title, readers, writers and what it must be given |
 | `sql`, `useQuery` | ask a question of the readers. It is asked again when a file changes |
 | `useFile` | a picture, a video or a sound as an address |
-| `useWriter` | changes files through a writer |
+| `useWriter` | changes files, and makes new ones, through a writer |
 | `open` | opens another view |
 | `useTitle`, `host`, `today` | the name of the tab, the software that shows the view, and the date |
 

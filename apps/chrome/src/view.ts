@@ -28,7 +28,7 @@ function ask() {
     ...choices().map(d => { const b = document.createElement('button'); b.textContent = d; b.onclick = async () => { await allow(file, d); location.reload(); }; return b; }));
   $('view').hidden = true; $('ask').hidden = false; document.body.dataset.state = 'asking';
 }
-/** A change of a record. Chrome starts the command of the dreamteamer writer for it, and the command then ends. */
+/** A change of a record, or a new one. Chrome starts the command of the dreamteamer writer for it, and the command then ends. */
 async function writeRecord(m: Message, root: string) {
   if (m.folder !== root && !m.folder.startsWith(root + '/')) throw new Error(`${m.folder} is outside ${root}, the folder of this view`);
   // the files of an unpacked extension are read again at once, but its manifest is not
@@ -36,7 +36,9 @@ async function writeRecord(m: Message, root: string) {
   let a: Answer;
   try { a = await chrome.runtime.sendNativeMessage(HOST, m); }
   catch (e: any) { throw new Error(`Chrome could not start the dreamteamer writer: ${e.message} It needs a setup, one time: see “Change records” in the README of Open View`); }
-  if ('says' in a) throw new Error(a.says);
+  // the command is installed apart from the extension
+  if ('says' in a) throw new Error(m.is === 'create' && a.says === 'the message is not one that this writer knows' ? 'the dreamteamer writer of Chrome is older than Open View, and makes no new records. Run: npm install --global @openview/dreamteamer' : a.says);
+  return a;
 }
 /** What a view gets from the place where it is: its files, and what it may change there. */
 type Place = Pick<OutsideOptions, 'files' | 'writers' | 'allowed' | 'onAllow'>;
@@ -44,7 +46,7 @@ async function onThisComputer(root: string): Promise<Place> {
   const files = filesOf(root), may = await writes();
   return {
     files, allowed: () => may, onAllow: what => { may.push(what); allowWrite(what); },
-    writers: { '@openview/dreamteamer': async m => { await writeRecord(m, root); if (m.is === 'mutate') files.lookNow(); } },
+    writers: { '@openview/dreamteamer': async m => { const a = await writeRecord(m, root); if (m.is !== 'ready') files.lookNow(); return a; } },
   };
 }
 const onTheWeb = async ({ name, files }: NonNullable<typeof web>): Promise<Place> => ({

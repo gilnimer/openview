@@ -45,12 +45,17 @@ export type ReaderCall = { reader: string; call: string; args: unknown[] };
 
 /** New values for one file: for each field, what the view showed and what it must be. null is an empty field. */
 export type Change = Record<string, { from: unknown; to: unknown }>;
-/** What a writer's function gives. Both calls reject with one sentence for a person when they cannot. */
+/** The fields of a new file. One that is null or not there stays empty. */
+export type Fields = Record<string, unknown>;
+/** What a writer's function gives. Each call rejects with one sentence for a person when they cannot. */
 export type Writes = {
   /** can it write here, now? It changes nothing */
   ready(): Promise<unknown>;
   /** writes the whole change, or nothing. It must refuse when a field is not `from` any more */
   mutate(file: string, change: Change): Promise<unknown>;
+  /** makes a new file, and gives its path. The writer chooses the name, and must refuse when there is such a file. A writer
+   *  that cannot make files leaves this out */
+  create?(fields: Fields): Promise<{ file: string }>;
 };
 /** A writer: the functions a view may import from the package `name`, and how each one writes. */
 export type Writer = { name: string; write: Record<string, (context: Pick<ReaderContext, 'path'>, ...args: any[]) => Writes> };

@@ -487,6 +487,9 @@
     -webkit-user-select: none;
     user-select: none;
   }
+  .placeholder\:text-muted-foreground::placeholder {
+    color: var(--muted-foreground);
+  }
   .after\:absolute::after {
     content: var(--tw-content);
     position: absolute;
@@ -527,6 +530,9 @@
   }
   .disabled\:pointer-events-none:disabled {
     pointer-events: none;
+  }
+  .disabled\:opacity-50:disabled {
+    opacity: 50%;
   }
   .has-focus-visible\:border-ring:has(:focus-visible) {
     border-color: var(--ring);

@@ -8,9 +8,9 @@ files → reader → view → surface
 | piece | what it does |
 |---|---|
 | **Reader** | A function that turns files into rows. |
-| **Writer** | Takes a change from a view. It writes all of it to the files, or refuses and says why. |
+| **Writer** | Takes a change or a new record from a view. It writes all of it to the files, or refuses and says why. |
 | **View** | Imports its readers and writers, names its files, asks for rows and draws them. |
-| **Engine** | Opens a view, and gives it only what it names. It asks a person before a view changes files for the first time. |
+| **Engine** | Opens a view, and gives it only what it names. It asks a person before a view changes files for the first time, and before it makes its first new one. |
 | **Surface** | Shows a view: a window, a page, a conversation. |
 
 Five decisions keep them simple:

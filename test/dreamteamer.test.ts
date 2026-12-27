@@ -15,6 +15,7 @@ const r = records(), folder = r.at('data/tasks'), file = r.at('data/tasks/plant-
 after(() => r.remove());
 const send = (m: Message, folders = [r.root]) => start(m, { node: process.execPath, command, folders });
 const mutate = (change: any, f = file) => send({ is: 'mutate', folder, file: f, change });
+const create = (fields: any) => send({ is: 'create', folder, fields });
 
 test('a change is written, with the same bytes as dreamteamer itself writes', async () => {
   const twin = records();
@@ -26,6 +27,22 @@ test('a change is written, with the same bytes as dreamteamer itself writes', as
     assert.match(r.read('data/people/omar.person.md'), /plant-tree/);   // the other side of the relation
     assert.match(r.dt('check'), /0 violations/);
   } finally { twin.remove(); }
+});
+test('a new record is made, with the same bytes as dreamteamer itself writes, and its file is the answer', async () => {
+  const twin = records(), link = path.join(r.folder, 'link');
+  try {
+    twin.dt('set', 'tasks/plant-tree', '--status', 'doing', '--owner', 'people/omar');   // as the test above left it
+    assert.deepEqual(await create({ title: 'Clean the old office', owner: 'people/lea', due: '2027-03-01', body: 'Two rooms: “A” and B.', status: null }), { done: true, file: r.at('data/tasks/clean-the-old-office.task.md') });
+    twin.dt('add', 'tasks', '--title', 'Clean the old office', '--owner', 'people/lea', '--due', '2027-03-01', '--body', 'Two rooms: “A” and B.');
+    const timeless = (all: string) => all.replace(/^created: .*$/gm, 'created');   // the second can be another one
+    assert.equal(timeless(r.all()), timeless(twin.all()));
+    assert.match(r.read('data/tasks/clean-the-old-office.task.md'), /status: to-do/);   // what the schema gives
+    assert.match(r.read('data/people/lea.person.md'), /clean-the-old-office/);   // the other side of the relation
+    assert.match(r.dt('check'), /0 violations/);
+    // a folder that is a link: the file has the path that the view knows
+    fs.symlinkSync(r.root, link);
+    assert.equal((await send({ is: 'create', folder: path.join(link, 'data/tasks'), fields: { title: 'Return the keys' } }, [link])).file, path.join(link, 'data/tasks/return-the-keys.task.md'));
+  } finally { twin.remove(); fs.rmSync(link, { force: true }); }
 });
 test('a field is emptied and filled with null and a value', async () => {
   await mutate({ due: { from: null, to: '2027-02-01' } });
@@ -61,6 +78,25 @@ test('it refuses, says why, and writes nothing', async t => {
   const before = r.all();
   await Promise.all(refused.map(([name, m, says]) => t.test(name, () => assert.rejects(send({ is: 'mutate', folder, file: move, ...m }), says))));
   assert.equal(r.all(), before);
+});
+test('it makes no record that is wrong or is there already', async t => {
+  const before = r.all(), wrong: [string, unknown, RegExp][] = [
+    ['a record that is there', { title: 'Move servers' }, /tasks\/move-servers already exists/],
+    ['a value that is not in the list', { title: 'New', status: 'banana' }, /"banana" not in enum/],
+    ['a field that is not there', { title: 'New', colour: 'red' }, /colour/],
+    ['a person who is not there', { title: 'New', owner: 'people/nobody' }, /people\/nobody/],
+    ['no title', { status: 'to-do' }, /title/],
+    ['no fields', {}, /no fields/], ['only empty fields', { title: '' }, /no fields/], ['a list', ['x'], /no fields/], ['nothing', undefined, /no fields/],
+  ];
+  await Promise.all(wrong.map(([name, fields, says]) => t.test(name, () => assert.rejects(create(fields), says))));
+  await assert.rejects(send({ is: 'create', folder, fields: { title: 'New' } }, [r.at('data/people')]), /is not in a folder that this writer may change/);
+  assert.equal(r.all(), before);
+});
+test('of many new records with one name at the same moment one is made', async () => {
+  const all = await Promise.allSettled(Array.from({ length: 9 }, (_, i) => create({ title: 'Order pizza', body: `Number ${i}` }))), made = all.findIndex(a => a.status === 'fulfilled');
+  assert.equal(all.filter(a => a.status === 'fulfilled').length, 1);
+  for (const a of all) if (a.status === 'rejected') assert.match(a.reason.message, /othing was written|order-pizza\.task\.md\.tmp/);   // dreamteamer can also stop at the half file of another one
+  assert.match(r.read('data/tasks/order-pizza.task.md'), new RegExp(`Number ${made}`));
 });
 test('it works only in the folders that it was started with', async () => {
   await send({ is: 'ready', folder });

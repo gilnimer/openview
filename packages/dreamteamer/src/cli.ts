@@ -8,7 +8,7 @@ if (what === 'run') {
   // the answer is all that may go to the output, so what a library prints goes to the errors
   const out = process.stdout.write.bind(process.stdout);
   process.stdout.write = process.stderr.write.bind(process.stderr) as typeof process.stdout.write;
-  const a = await unpack(process.stdin).then(m => answer(m, rest)).then(() => ({ done: true }), e => ({ says: String(e.message ?? e) }));
+  const a = await unpack(process.stdin).then(m => answer(m, rest)).then(file => ({ done: true, file }), e => ({ says: String(e.message ?? e) }));
   out(pack(a));
 } else try {
   if (what === 'setup') console.log(`${rest[0]} can now start the writer. It may change:\n${rest.slice(1).map(f => '  ' + f).join('\n')}\nThis wrote:\n${setup(rest[0], rest.slice(1), import.meta.filename).map(f => '  ' + f).join('\n')}`);

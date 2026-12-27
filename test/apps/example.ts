@@ -90,4 +90,22 @@ export async function changes(r: ReturnType<typeof records>, open: (again: boole
   await says(frames, /tasks did not change: status is "done" in the file now, and the view showed "doing"/);
   await until('the new value in the view', async () => (await status(f)) === 'done');
   assert.match(r.read(file), /status: done/);
+
+  // a new record: the answer from before was only for changes, so it asks again. A name that is there is refused
+  const add = async (title: string) => {
+    await f.evaluate(t => { const e = document.querySelector<HTMLInputElement>('input[aria-label="A new task"]')!; Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(e, t); e.dispatchEvent(new Event('input', { bubbles: true })); }, title);
+    await until('the button Add', () => f.evaluate(() => { const b = [...document.querySelectorAll('button')].find(b => b.textContent === 'Add' && !b.disabled); b?.click(); return !!b; }));
+  };
+  const made = 'data/tasks/water-the-tree.task.md', people = r.all();
+  await add('Water the tree');
+  await until('the question', async () => { for (const x of frames()) if (/make new files in tasks\?/.test(await x.evaluate(() => document.querySelector('.ov-ask')?.textContent ?? '').catch(() => ''))) return true; });
+  assert.equal(r.all(), people);
+  await press(frames, 'Allow');
+  await until('the new row', async () => (await f.$('select[aria-label="Status of Water the tree"]')));
+  assert.match(r.read(made), /title: Water the tree\n[^]*status: to-do/);
+  assert.equal(await f.$eval('input[aria-label="A new task"]', e => (e as HTMLInputElement).value), '');
+  await add('Water the tree');
+  await says(frames, /tasks did not change: tasks\/water-the-tree already exists/);
+  assert.match(r.dt('check'), /0 violations/);
+  fs.rmSync(r.at(made));
 }

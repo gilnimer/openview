@@ -95,7 +95,9 @@ const change = useWriter('tasks');
 change.mutate(task.file, { status: { from: 'to-do', to: 'doing' } });
 ```
 
-Before the first change, Open View asks if this view may change `tasks`. The writer then starts a small command. It makes the change with the project's own dreamteamer, and ends. Nothing stays running. It changes fields of records that exist; it makes no new record and removes none.
+Before the first change, Open View asks if this view may change `tasks`. The writer then starts a small command. It makes the change with the project's own dreamteamer, and ends. Nothing stays running.
+
+`change.create({ title: 'Buy a tree' })` makes a new record. Open View asks for that apart from changes. No view can remove a record.
 
 - **VS Code:** nothing to set up. A view can read all the folders that are open in the window. It can change only the open folder that holds it.
 - **Chrome:** Chrome starts a command only after a setup. Do this one time, and name the folders that may change:

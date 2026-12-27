@@ -81,6 +81,8 @@ export function useFile(file: string | null | undefined): { url: string | null; 
 
 /** New values for one file: for each field, the value that the view shows now, and the new one. An empty field is null. */
 export type Change = Record<string, { from: unknown; to: unknown }>;
+/** The fields of a new file. One that is null stays empty. */
+export type Fields = Record<string, unknown>;
 export type Writer = {
   /** false while it is not known yet, while a change is being written, and when it cannot write */
   ready: boolean;
@@ -89,6 +91,9 @@ export type Writer = {
   /** Writes the whole change or nothing. It never throws: the engine shows a refusal, and `says` has its words. The
    *  view does not change its own rows: they are read again from the files */
   mutate(file: string, change: Change): Promise<{ done: true } | { done: false; says: string }>;
+  /** Makes a new file, or nothing. The writer chooses its name: `file` is its path, as a reader gives it. A person allows
+   *  this apart from changes. It never throws, like `mutate`, and the new row comes from the files */
+  create(fields: Fields): Promise<{ done: true; file: string } | { done: false; says: string }>;
 };
 /** One of the `writers` that this view names. */
 export function useWriter(name: string): Writer {
@@ -105,7 +110,13 @@ export function useWriter(name: string): Writer {
     catch (e: any) { return { done: false, says: e.message }; }
     finally { look(); }
   }, [view, name, look]);
-  return { ...is, mutate };
+  const create = React.useCallback<Writer['create']>(async fields => {
+    set({ ready: false, why: 'Making the file' });
+    try { return { done: true, file: await request({ is: 'create', view, writer: name, fields }) }; }
+    catch (e: any) { return { done: false, says: e.message }; }
+    finally { look(); }
+  }, [view, name, look]);
+  return { ...is, mutate, create };
 }
 
 /** Asks the software to open a view that this file imports, with what that view needs. */

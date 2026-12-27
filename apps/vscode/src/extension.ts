@@ -111,9 +111,9 @@ function draw(context: vscode.ExtensionContext, { uri, values }: Showing, panel:
   return { close() { live = false; pane.close(); heard.forEach(h => h.dispose()); }, give: pane.give };
 }
 
-/** A change of a record. The command of the dreamteamer writer does it, in the Node that VS Code brings, and then ends. */
+/** A change of a record, or a new one. The command of the dreamteamer writer does it, in the Node that VS Code brings, and then ends. */
 async function writeRecord(m: Message, folder: vscode.WorkspaceFolder, command: string) {
   if (folder.uri.scheme !== 'file') throw new Error('the dreamteamer writer works only on folders of this computer');
   if (m.is === 'mutate' && vscode.workspace.textDocuments.some(d => d.isDirty && d.uri.path === m.file)) throw new Error('the file is open in the editor with changes that are not saved. Save it or undo them first');
-  await start(m, { node: process.execPath, command, folders: [folder.uri.fsPath], env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' } });
+  return start(m, { node: process.execPath, command, folders: [folder.uri.fsPath], env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' } });
 }

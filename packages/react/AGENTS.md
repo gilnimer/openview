@@ -62,9 +62,10 @@ Its own files (`./`, `../`: `.tsx`, `.ts`, `.jsx`, `.js`, `.css`, `.json`), `rea
 ```tsx
 const change = useWriter('tasks');
 change.mutate(task.file, { status: { from: task.status, to: 'done' } });
+change.create({ title: 'Buy a tree', status: 'to-do' });
 ```
 
-`from` is the value that the view shows now. When `change.ready` is false, disable the control and show `change.why`. Do not change the drawing yourself: the rows are read again from the file. Change something only after a click of a person.
+`from` is the value that the view shows now. `create` makes a new file from its fields; the writer chooses the name, and the answer has it as `file`. A person allows changes and new files apart. A view cannot remove a file. When `change.ready` is false, disable the control and show `change.why`. Do not change the drawing yourself: the rows are read again from the file. Change something only after a click of a person. A `<form>` does not submit in the closed page: use `onClick`, and `onKeyDown` for Enter.
 
 ## Look
 

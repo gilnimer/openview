@@ -8,7 +8,7 @@ async function show() {
   const folders = await allowed(), may = await writes();
   $('folders').replaceChildren(...folders.map(f => line(f, () => forbid(f))));
   if (!folders.length) $('folders').textContent = 'None yet. The first view that you open asks.';
-  $('writes').replaceChildren(...may.map(w => { const [view, name] = JSON.parse(w); return line(`${view} may change ${name}`, () => forbidWrite(w)); }));
+  $('writes').replaceChildren(...may.map(w => { const [view, name, , make] = JSON.parse(w); return line(`${view} may ${make ? 'make new files in' : 'change'} ${name}`, () => forbidWrite(w)); }));
   if (!may.length) $('writes').textContent = 'None. A view asks before its first change.';
 }
 show();

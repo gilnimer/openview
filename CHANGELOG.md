@@ -2,6 +2,13 @@
 
 One version for all the packages and both extensions. Each has a git tag, such as `v0.1.0`. Before 1.0, a new middle number can change how a view is written; a new last number does not.
 
+## 0.1.3
+
+- A view makes new records: `useWriter('tasks').create({ title: 'Buy a tree' })`. The answer has the path of the new file. A person allows this apart from changes, also for a view that may change records already.
+- Chrome: to make new records, take the newer command too: `npm install --global @openview/dreamteamer`. Changes work as before.
+- For software that shows views: a writer can have `create`, and what does the work of a writer outside the page gives its answer back.
+- The table of the example adds tasks.
+
 ## 0.1.2
 
 - Chrome: the raw address of a view in a public repository on GitHub opens as its drawing. The view reads its own repository, and changes nothing. Chrome asks for the new permission.
