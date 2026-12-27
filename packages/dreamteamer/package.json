@@ -1,6 +1,6 @@
 {
   "name": "@openview/dreamteamer",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "private": true,
   "description": "Writer: changes the fields of records in a dreamteamer project, with the library of that project.",
   "license": "MIT",

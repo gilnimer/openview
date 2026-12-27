@@ -1,6 +1,6 @@
 {
   "name": "@openview/kubernetes",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "private": true,
   "description": "Reader: a GitOps repository as tables, with its Kustomize folders and Helm charts built as Flux builds them.",
   "license": "MIT",

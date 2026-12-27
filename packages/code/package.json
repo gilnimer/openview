@@ -1,6 +1,6 @@
 {
   "name": "@openview/code",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "private": true,
   "description": "Reader: the TypeScript and JavaScript of a folder as tables, such as its files and the routes it declares.",
   "license": "MIT",

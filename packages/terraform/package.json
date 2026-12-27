@@ -1,6 +1,6 @@
 {
   "name": "@openview/terraform",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "private": true,
   "description": "Reader: a Terraform folder as tables, such as its resources, their links and their values.",
   "license": "MIT",

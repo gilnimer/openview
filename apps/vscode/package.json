@@ -7,7 +7,7 @@
   "keywords": ["view", "react", "markdown", "sql", "dashboard"],
   "homepage": "https://github.com/gilnimer/openview#readme",
   "bugs": "https://github.com/gilnimer/openview/issues",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "publisher": "gilnimer",
   "private": true,
   "license": "MIT",
