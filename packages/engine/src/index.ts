@@ -124,9 +124,9 @@ function open(o: OpenOptions, engine: EngineOptions, database: Database, program
   async function answer(view: unknown, sql: string, given: Record<string, unknown>) {
     const named = made?.views.get(String(view));
     if (!named) throw new Error(`${view} is not a part of this view`);
-    const over: Record<string, Rows | FromDuckDB> = {};
-    for (const [k, s] of Object.entries(named.readers)) over[k] = await rowsOf(String(view), s);
-    return database.ask(sql, given, over);
+    // all at once: over the web, one after the other is slow
+    const over = await Promise.all(Object.entries(named.readers).map(async ([k, s]) => [k, await rowsOf(String(view), s)] as const));
+    return database.ask(sql, given, Object.fromEntries(over));
   }
 
   /** The bytes of a file, for a picture or a video. Only of a file that a reader of this view lists in its column `file`, or that DuckDB reads for it. */

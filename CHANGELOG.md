@@ -2,6 +2,12 @@
 
 One version for all the packages and both extensions. Each has a git tag, such as `v0.1.0`. Before 1.0, a new middle number can change how a view is written; a new last number does not.
 
+## Next
+
+- Chrome: the raw address of a view in a public repository on GitHub opens as its drawing. The view reads its own repository, and changes nothing. Chrome asks for the new permission.
+- Chrome: the same for Bitbucket, also in private repositories, with the sign-in of the browser. A person turns it on in the options.
+- A view reads the files that it imports, and the rows of its readers, at the same time and not one after the other.
+
 ## 0.1.1
 
 - Reader `@openview/duckdb`: a view reads CSV, JSON, Parquet, Excel, YAML, Avro, SQLite and text files, with the read functions of DuckDB.

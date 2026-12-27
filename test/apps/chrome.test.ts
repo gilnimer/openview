@@ -1,28 +1,18 @@
-// The Chrome extension on real file:// addresses. Chrome itself refuses to load an extension from the command line, so
-// this needs Chromium: set CHROMIUM, or have the one of Playwright.
+// The Chrome extension on real file:// addresses.
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import test, { after, before } from 'node:test';
 import { pathToFileURL } from 'node:url';
-import puppeteer, { type Browser, type Page } from 'puppeteer-core';
+import type { Browser, Page } from 'puppeteer-core';
 import { setup } from '../../packages/dreamteamer/src/setup.ts';
+import { launch, outer } from './chromium.ts';
 import { ROOT, changes, drawing, example, media, sameBoard, text, until } from './example.ts';
 
-const cache = path.join(os.homedir(), 'Library/Caches/ms-playwright');
-const CHROMIUM = process.env.CHROMIUM ?? fs.readdirSync(cache).filter(d => /^chromium-\d+$/.test(d)).sort().reverse().map(d => path.join(cache, d, 'chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing')).find(f => fs.existsSync(f))!;
-const { r, tasks, folder, put, remove } = example(), ext = path.join(ROOT, 'apps/chrome/dist');
+const { r, tasks, folder, put, remove } = example();
 const data = path.join(folder, 'browser');
 let browser: Browser;
 const web: string[] = [];
-before(async () => {
-  browser = await puppeteer.launch({ executablePath: CHROMIUM, headless: true, userDataDir: data, args: ['--no-first-run', `--disable-extensions-except=${ext}`, `--load-extension=${ext}`] });
-  const first = await browser.waitForTarget(t => t.url().endsWith('/options.html'), { timeout: 10_000 });   // it opens after an install and takes the front
-  const options = (await first.page())!;
-  await until('the options page', () => options.$eval('#files', e => e.textContent!.startsWith('Ready')));
-  await options.close();
-});
+before(async () => { browser = await launch(data); });
 after(async () => { await browser?.close(); remove(); });
 
 async function open(view: string): Promise<Page> {
@@ -31,7 +21,6 @@ async function open(view: string): Promise<Page> {
   await p.goto(pathToFileURL(path.join(tasks, view)).href);
   return p;
 }
-const outer = (p: Page) => until('the page of the extension', async () => p.frames().find(f => /\/view\.html/.test(f.url())));
 
 test('it asks for the folder, draws the board, opens a task, and goes back', async () => {
   const p = await open('views/board.view.tsx'), v = await outer(p);

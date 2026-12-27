@@ -1,0 +1,7 @@
+[
+  {
+    "id": 1,
+    "condition": { "regexFilter": "^https://raw\\.githubusercontent\\.com/[^?#]*\\.view\\.tsx(#|$)", "resourceTypes": ["main_frame"] },
+    "action": { "type": "modifyHeaders", "responseHeaders": [{ "header": "content-security-policy", "operation": "set", "value": "default-src 'none'; style-src 'unsafe-inline'" }] }
+  }
+]

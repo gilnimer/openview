@@ -38,7 +38,7 @@ Clone <repository>, branch <branch>. Then download https://raw.githubusercontent
 Both files are in the [newest release](https://github.com/gilnimer/openview/releases/latest).
 
 - **VS Code:** `code --install-extension openview.vsix`. Then right-click a `.view.tsx` file, and *Open With… → Open View*. The *Open View* icon at the side lists every view in the open folder, and below each one the views it is made of. ⌘⇧V (Ctrl+Shift+V) switches between a view and its code.
-- **Chrome:** unzip `openview-chrome.zip` into a folder that stays. Go to `chrome://extensions`, turn on *Developer mode*, and load that folder with *Load unpacked*. In the details of the extension, turn on *Allow access to file URLs*. Then drag a `.view.tsx` file into Chrome. It asks which folder the view may read.
+- **Chrome:** unzip `openview-chrome.zip` into a folder that stays. Go to `chrome://extensions`, turn on *Developer mode*, and load that folder with *Load unpacked*. In the details of the extension, turn on *Allow access to file URLs*. Then drag a `.view.tsx` file into Chrome. It asks which folder the view may read. A view in a public repository on GitHub opens from its raw address: [try it](https://raw.githubusercontent.com/gilnimer/openview/refs/heads/main/examples/records/views/board.view.tsx). [Bitbucket](apps/chrome/README.md#views-on-github-and-bitbucket) works too, also with private repositories, after you turn it on.
 
 ## Write a view
 

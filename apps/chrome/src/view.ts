@@ -1,12 +1,16 @@
 // The page of the extension: it reads the files, and gives them to the closed page that has the engine.
 import { PARTS } from '@openview/engine/parts';
 import { fromAddress } from '@openview/engine/address';
-import { servePane } from '@openview/pane/outside';
+import { servePane, type OutsideOptions } from '@openview/pane/outside';
 import { HOST, type Answer, type Message } from '@openview/dreamteamer/messages';
 import { allow, allowWrite, folderFor, writes } from './allowed.ts';
+import { BITBUCKET, bitbucketFiles } from './bitbucket.ts';
 import { filesOf } from './files.ts';
+import { GITHUB, gitHubFiles } from './github.ts';
 
 const q = new URLSearchParams(location.search), file = q.get('file')!, given = q.get('given') ?? '';
+/** The places on the web, by the start of their addresses. Any other view is on this computer. */
+const web = { [GITHUB]: { name: 'GitHub', files: gitHubFiles }, [BITBUCKET]: { name: 'Bitbucket', files: bitbucketFiles } }[q.get('origin')!];
 let pane: ReturnType<typeof servePane> | null = null;
 const $ = (id: string) => document.getElementById(id)!, tell = (m: Record<string, unknown>) => parent.postMessage(m, '*');
 const bytes = async (name: string) => new Uint8Array(await (await fetch(name)).arrayBuffer());
@@ -34,18 +38,27 @@ async function writeRecord(m: Message, root: string) {
   catch (e: any) { throw new Error(`Chrome could not start the dreamteamer writer: ${e.message} It needs a setup, one time: see “Change records” in the README of Open View`); }
   if ('says' in a) throw new Error(a.says);
 }
-async function show(root: string) {
-  const values = fromAddress(given);
+/** What a view gets from the place where it is: its files, and what it may change there. */
+type Place = Pick<OutsideOptions, 'files' | 'writers' | 'allowed' | 'onAllow'>;
+async function onThisComputer(root: string): Promise<Place> {
   const files = filesOf(root), may = await writes();
+  return {
+    files, allowed: () => may, onAllow: what => { may.push(what); allowWrite(what); },
+    writers: { '@openview/dreamteamer': async m => { await writeRecord(m, root); if (m.is === 'mutate') files.lookNow(); } },
+  };
+}
+const onTheWeb = async ({ name, files }: NonNullable<typeof web>): Promise<Place> => ({
+  files: await files(file),
+  writers: { '@openview/dreamteamer': async () => { throw new Error(`These files are on ${name}, and a view only reads them there. Clone the repository to change them`); } },
+});
+async function show(values: Record<string, unknown>, place: Place) {
   const inside = document.createElement('iframe');
   const [worker, wasm, json] = await Promise.all([fetch('worker.js').then(r => r.text()), bytes('duckdb.wasm'), bytes('json.wasm')]);
   const parts = Object.fromEntries(await Promise.all(PARTS.map(async p => [p, await bytes(`${p}.wasm`)] as const)));
   pane = servePane({
     port: { send: m => inside.contentWindow!.postMessage(m, '*'), hear: f => addEventListener('message', e => { if (e.source === inside.contentWindow) f(e.data); }) },
-    file, values, files, assets: { worker, wasm, json, parts },
+    ...place, file, values, assets: { worker, wasm, json, parts },
     programs: { kubernetes: async () => ({ worker: await (await fetch('kubernetes.js')).text(), wasm: await bytes('kubernetes.wasm.gz') }) },
-    allowed: () => may, onAllow: what => { may.push(what); allowWrite(what); },
-    writers: { '@openview/dreamteamer': async m => { await writeRecord(m, root); if (m.is === 'mutate') files.lookNow(); } },
     onOpen: v => tell({ openview: 'go', ...v }),
     onState: s => { document.body.dataset.state = s.is; if (s.is === 'drawn') tell({ openview: 'title', title: s.title }); },
   });
@@ -58,11 +71,21 @@ $('folder').onclick = () => ask();
 addEventListener('message', e => {
   if (e.source !== parent || e.data?.openview !== 'given') return;
   try { const v = fromAddress(String(e.data.given)); if (pane) return pane.give(v); } catch { /* the page says what is wrong when it opens */ }
-  location.replace('?' + new URLSearchParams({ file, given: String(e.data.given) }));
+  q.set('given', String(e.data.given));
+  location.replace('?' + q);
 });
-const root = await folderFor(file);
-if (root) show(root).catch(e => {
+/** Says what is wrong, and gives one way on. */
+function stop(says: string, label: string, go: () => void) {
   const p = document.createElement('p'), b = document.createElement('button');
-  p.textContent = e.message; b.textContent = 'Open the view without the part after #'; b.onclick = () => tell({ openview: 'go', file, values: {} });
-  $('ask').replaceChildren(p, b); $('view').hidden = true; $('ask').hidden = false;
-}); else ask();
+  p.textContent = says; b.textContent = label; b.onclick = go;
+  $('ask').replaceChildren(p, b); $('view').hidden = true; $('ask').hidden = false; document.body.dataset.state = 'failed';
+}
+async function start() {
+  let values: Record<string, unknown>;
+  try { values = fromAddress(given); } catch (e: any) { return stop(e.message, 'Open the view without the part after #', () => tell({ openview: 'go', file, values: {} })); }
+  if (web) return show(values, await onTheWeb(web));
+  const root = await folderFor(file);
+  return root ? show(values, await onThisComputer(root)) : ask();
+}
+$('folder').hidden = !!web;   // there, a view may read its own repository
+start().catch(e => stop(e.message, 'Try again', () => location.reload()));

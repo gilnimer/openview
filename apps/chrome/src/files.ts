@@ -44,9 +44,15 @@ async function walk(top: string): Promise<Map<string, string> | null> {
   return out;
 }
 
+/** Refuses each path that is not in the folder. */
+export const within = (root: string) => (p: string) => { if (p !== root && !p.startsWith(root + '/')) throw new Error(`${p} is outside ${root}, the folder that this view may read`); };
+
+/** The files of a list that a reader gets: without names that start with a dot, and without node_modules. */
+export const shown = (folder: string, files: string[]) => files.filter(f => !/\/(\.|node_modules(\/|$))/.test(f.slice(folder.length)));
+
 export function filesOf(root: string): Files & { /** looks for changes at once, not at the next turn */ lookNow(): void } {
   let hurry = () => {};
-  const inside = (p: string) => { if (p !== root && !p.startsWith(root + '/')) throw new Error(`${p} is outside ${root}, the folder that this view may read`); };
+  const inside = within(root);
   const text = async (p: string) => { try { const r = await fetch(url(p), { cache: 'no-store' }); return r.status === 200 ? await r.text() : null; } catch { return null; } };
   // what the view has seen, to find what changed since
   const seen = new Map<string, string | null>(), lists = new Map<string, Map<string, string> | null>();

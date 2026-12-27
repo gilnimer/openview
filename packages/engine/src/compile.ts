@@ -26,7 +26,7 @@ export async function findImport(from: string, written: string, read: (file: str
 export async function compile(entry: string, files: Files, readers: Reader[], writers: Writer[], frameworks: Framework[]): Promise<Compiled> {
   if (!isView(entry)) throw new Error(`${entry} is not a view: the name of a view file ends with .view.tsx`);
   const modules: Record<string, { code: string; imports: Record<string, string> }> = {};
-  const texts = new Map<string, string>(), views = new Map<string, Declaration>();
+  const texts = new Map<string, Promise<string | null>>(), begun = new Set<string>(), views = new Map<string, Declaration>();
   let framework: Framework | undefined;
   // in the frame, a function of a reader or a writer only says what was asked. The reader and the writer stay outside
   const outside = new Map<string, Map<string, string>>();
@@ -34,14 +34,17 @@ export async function compile(entry: string, files: Files, readers: Reader[], wr
   for (const r of readers) stub(r.name, 'reader', Object.keys(r.read));
   for (const w of writers) stub(w.name, 'writer', Object.keys(w.write));
 
+  /** Each file is asked for once, also when many files import it at the same time. */
+  const read = (file: string) => { if (!texts.has(file)) texts.set(file, files.read(file)); return texts.get(file)!; };
   const find = async (from: string, written: string): Promise<string> => {
-    const got = await findImport(from, written, async f => texts.get(f) ?? files.read(f));
-    if (got) { texts.set(got.file, got.text); return got.file; }
+    const got = await findImport(from, written, read);
+    if (got) return got.file;
     throw new Error(`${from}: there is no file ${written}`);
   };
   const add = async (file: string): Promise<void> => {
-    if (modules[file]) return;
-    const text = texts.get(file)!;
+    if (begun.has(file)) return;
+    begun.add(file);
+    const text = (await read(file))!;
     if (file.endsWith('.css')) { modules[file] = { code: `openview.style(${JSON.stringify(text)});`, imports: {} }; return; }
     if (file.endsWith('.json')) { modules[file] = { code: `module.exports = ${JSON.stringify(JSON.parse(text))};`, imports: {} }; return; }
     const jsx = /from\s+['"]([^'"]+)['"]/g;
@@ -54,16 +57,15 @@ export async function compile(entry: string, files: Files, readers: Reader[], wr
       for (const w of Object.values(view.writers)) stub(w.writer, 'writer', [w.call]);
     }
     const made = (modules[file] = { code, imports: {} as Record<string, string> });
-    for (const to of asked) {
+    // all at once: over the web, one after the other is slow
+    await Promise.all(asked.map(async to => {
       if (/^\.{0,2}\//.test(to)) { const at = await find(file, to); made.imports[to] = at; await add(at); }
       else if (framework?.modules.includes(to) || outside.has(to)) made.imports[to] = to;
       else throw new Error(`${file} imports ${to}, and this software does not have it. It has: ${[...frameworks.flatMap(f => f.modules), ...readers.map(r => r.name), ...writers.map(w => w.name)].join(', ')}`);
-    }
+    }));
   };
 
-  const text = await files.read(entry);
-  if (text == null) throw new Error(`There is no file ${entry}`);
-  texts.set(entry, text);
+  if (await read(entry) == null) throw new Error(`There is no file ${entry}`);
   await add(entry);
   const stubs = [...outside].map(([name, calls]) => `${JSON.stringify(name)}: { ${[...calls].map(([c, kind]) => `${JSON.stringify(c)}: (...args) => ({ ${kind}: ${JSON.stringify(name)}, call: ${JSON.stringify(c)}, args })`).join(', ')} }`).join(',\n');
   const inside = Object.entries(modules).map(([file, m]) => `${JSON.stringify(file)}: [${JSON.stringify(m.imports)}, function (require, module, exports) {${m.code}\n}]`).join(',\n');

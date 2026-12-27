@@ -12,3 +12,8 @@ async function show() {
   if (!may.length) $('writes').textContent = 'None. A view asks before its first change.';
 }
 show();
+
+const bitbucket = { origins: ['https://bitbucket.org/*'] }, button = $('bitbucket');
+const label = async () => { button.textContent = await chrome.permissions.contains(bitbucket) ? 'Turn off' : 'Turn on'; };
+button.onclick = async () => { await (button.textContent === 'Turn on' ? chrome.permissions.request(bitbucket) : chrome.permissions.remove(bitbucket)); if (!await chrome.permissions.contains(bitbucket)) await caches.delete('bitbucket'); label(); };
+label();

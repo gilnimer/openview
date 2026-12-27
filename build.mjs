@@ -41,7 +41,7 @@ for (const to of [page, vscode, chrome]) for (const f of ['worker.js', 'duckdb.w
 for (const to of [page, vscode, chrome]) for (const f of ['kubernetes.js', 'kubernetes.wasm.gz']) fs.copyFileSync(path.join(kubernetes, f), path.join(to, f));
 fs.copyFileSync(path.join(dreamteamer, 'openview-dreamteamer.mjs'), path.join(vscode, 'openview-dreamteamer.mjs'));
 fs.copyFileSync(at('apps/page/src/index.html'), path.join(page, 'index.html'));
-for (const f of ['view.html', 'inside.html', 'options.html']) fs.copyFileSync(at('apps/chrome/src', f), path.join(chrome, f));
+for (const f of ['view.html', 'inside.html', 'options.html', 'rules.json']) fs.copyFileSync(at('apps/chrome/src', f), path.join(chrome, f));
 const { version } = JSON.parse(fs.readFileSync(at('package.json'), 'utf8'));   // one version for everything here
 fs.writeFileSync(path.join(chrome, 'manifest.json'), JSON.stringify({ ...JSON.parse(fs.readFileSync(at('apps/chrome/src/manifest.json'), 'utf8')), version }, null, 2) + '\n');
 for (const s of [16, 32, 48, 128]) fs.copyFileSync(at(`logo/icon-${s}.png`), path.join(chrome, `icon-${s}.png`));
